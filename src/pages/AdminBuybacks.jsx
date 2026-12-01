@@ -26,10 +26,10 @@ export default function AdminBuybacks() {
     if (!query.isPlaceholderData && query.data?.pendingRecord?.signature && signature !== query.data.pendingRecord.signature) setSignature(query.data.pendingRecord.signature);
   }, [signature, query.data?.pendingRecord?.signature, query.isPlaceholderData]);
   if (user.isLoading) return <main className="flex min-h-screen items-center justify-center"><Loader2 className="animate-spin text-primary" /></main>;
-  if (user.data?.role !== 'admin') return <main className="p-10 text-center">Admin access required. <Link to="/" className="text-primary underline">Back to BEAR</Link></main>;
+  if (user.data?.role !== 'admin') return <main className="p-10 text-center">Admin access required. <Link to="/" className="text-primary underline">Back to The Bull Pad</Link></main>;
   const error = query.error;
   return <div className="validate-surface min-h-screen text-foreground">
-    <header className="border-b border-border bg-background/80"><div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4"><Link to="/" aria-label="Back to BEAR"><ArrowLeft size={20} /></Link><div><p className="font-mono text-[10px] tracking-widest text-primary">ADMIN · BEAR</p><h1 className="font-heading font-semibold">Buyback dashboard</h1></div></div></header>
+    <header className="border-b border-border bg-background/80"><div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-4"><Link to="/" aria-label="Back to The Bull Pad"><ArrowLeft size={20} /></Link><div><p className="font-mono text-[10px] tracking-widest text-primary">ADMIN · The Bull Pad</p><h1 className="font-heading font-semibold">Buyback dashboard</h1></div></div></header>
     <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6"><BrandIdentity className="mb-5" />
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4"><div><h2 className="font-display text-3xl font-bold">Creator rewards, accounted for.</h2><p className="mt-2 text-sm text-muted-foreground">Claim creator rewards · verify every receipt</p></div><div className="flex gap-2"><Button variant="outline" disabled={query.isFetching} onClick={() => query.refetch()}><RefreshCw className={query.isFetching ? 'animate-spin' : ''} />Refresh</Button></div></div>
       {error && <p role="alert" className="mb-5 rounded-xl border border-destructive/30 p-4 text-sm text-destructive">{error.response?.data?.error || error.message}</p>}

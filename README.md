@@ -1,10 +1,9 @@
-# Bear (BEAR-Launchpad)
+# The Bull Pad
 
-**BEAR · The Black Bear** is a Solana launchpad focused on token buybacks and permanent supply burns. Coin launching is currently restricted to administrators in the app interface; wallet-based profiles, the social feed, and supported creator metadata editing remain available.
+**The Bull Pad** is a Solana launchpad focused on token buybacks and permanent supply burns. Coin launching is currently restricted to administrators in the app interface; wallet-based profiles, the social feed, and supported creator metadata editing remain available.
 
 - **Repository:** [doji0x/BEAR-Launchpad](https://github.com/doji0x/BEAR-Launchpad)
 - **Published app:** [solvalidate.base44.app](https://solvalidate.base44.app)
-- **BEAR contract displayed in the app:** `49PU6ENTpYc3zkhgCruzCSBzgVAdix5muP2oVzRGpump`
 
 ## Launch and reward model
 
@@ -14,10 +13,10 @@ Buybacks and burns do not guarantee price appreciation, liquidity, or a coin's s
 
 ### Current implementation and deployment boundaries
 
-The frontend branding, displayed contract, per-coin reward messaging, and admin-only launch route have been updated. These UI changes do not implement a new on-chain reward policy.
+The site branding, per-coin reward messaging, and admin-only launch route do not change the on-chain reward policy.
 
 - The existing reward worker is **single-mint**, not an automatic service for every newly launched coin. Per-coin automation requires isolated mint-specific reward sources, accounting, cycles, and authorization before activation.
-- The existing backend buyback configuration still targets `6ZdCWrLhmBJmoLCL8reNCBxqJGBxXgQyM2PcDo4kpump`, not the newly displayed BEAR contract. Align and verify backend configuration before treating rewards as belonging to the new contract.
+- The buyback worker still targets its previously configured mint. The site rename does not change that mint or redirect rewards. Verify the configured mint before activating automation.
 - `/launch-coin` requires a signed-in admin in the frontend. `/launch` and `/atomic-v1` redirect through that guarded route. Frontend gating does **not** establish admin enforcement for every launch API; backend enforcement must be reviewed separately.
 - Automation is explicitly enabled or paused through the admin dashboard. A scheduled check does not guarantee transaction completion within that interval.
 

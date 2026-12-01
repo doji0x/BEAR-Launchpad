@@ -1,10 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Image } from '@/components/ui/image';
+import { SITE_LOGO, SITE_NAME } from '@/lib/siteBrand';
 
-export default function BrandIdentity({ compact = false, className = '' }) {
-  return <Link to="/" aria-label="BEAR — The Black Bear home" className={`inline-flex shrink-0 items-center gap-2 ${className}`}>
-    <Image src="https://media.base44.com/images/public/6aa8d3c82020abebe308c467/1eaceafbf_8D366CA6-F323-4E8E-8069-DA3421FD82BF.png" alt="The Black Bear" className={compact ? 'h-7 w-7 rounded-lg ring-1 ring-primary/30' : 'h-10 w-10 rounded-xl ring-1 ring-primary/30'} />
-    <span className="text-left leading-none"><span className={compact ? 'gold-text block font-display text-xs font-semibold tracking-wider' : 'gold-text block font-display font-semibold tracking-wider'}>BEAR</span><span className={compact ? 'mt-1 block text-[7px] text-muted-foreground' : 'mt-1 block text-[10px] text-muted-foreground'}>The Black Bear</span></span>
+export default function BrandIdentity({ compact = false, header = false, className = '' }) {
+  const logoSize = compact ? 'h-7 w-7 rounded-lg' : header ? 'h-8 w-8 rounded-lg' : 'h-10 w-10 rounded-xl';
+  return <Link to="/" aria-label={`${SITE_NAME} home`} className={`inline-flex shrink-0 items-center ${header ? 'gap-2.5' : 'gap-2'} ${className}`}>
+    <Image src={SITE_LOGO} alt="" className={`${logoSize} ring-1 ring-primary/30`} />
+    <span className={`gold-text font-display font-semibold leading-none ${compact ? 'text-xs tracking-wider' : header ? 'tracking-[0.14em]' : 'tracking-wider'}`}>{SITE_NAME}</span>
   </Link>;
 }

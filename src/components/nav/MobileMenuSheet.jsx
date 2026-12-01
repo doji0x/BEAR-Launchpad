@@ -5,6 +5,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/co
 import { usePhantomWallet } from '@/contexts/PhantomWalletContext';
 import WalletButton from '@/components/wallet/WalletButton';
 import BrandIdentity from '@/components/BrandIdentity';
+import { SITE_NAME } from '@/lib/siteBrand';
 import { useAuth } from '@/lib/AuthContext';
 
 export default function MobileMenuSheet({ triggerClassName = 'flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground transition hover:text-primary', showLabel = true }) {
@@ -12,7 +13,7 @@ export default function MobileMenuSheet({ triggerClassName = 'flex h-full w-full
   const { address } = usePhantomWallet();
   const { user, isAuthenticated } = useAuth();
   const main = [
-    { to: '/', label: 'BEAR', icon: Home },
+    { to: '/', label: SITE_NAME, icon: Home },
     { to: '/inscribe', label: 'Inscribe', icon: Plus },
     ...(isAuthenticated && user?.role === 'admin' ? [{ to: '/launch-coin', label: 'Launch coin', icon: Rocket }] : []),
     { to: '/feed', label: 'Feed', icon: MessageSquare },
