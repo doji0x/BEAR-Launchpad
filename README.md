@@ -5,6 +5,10 @@
 - **Repository:** [doji0x/BEAR-Launchpad](https://github.com/doji0x/BEAR-Launchpad)
 - **Published app:** [solvalidate.base44.app](https://solvalidate.base44.app)
 
+## Planned SOL rewards release
+
+The [SOL rewards implementation plan](docs/sol-rewards/implementation-plan.md) specifies the next release: SOL pairs, locked 10% treasury / 90% worker recipients, 15% official-coin buy-and-burn, 74% originating-coin buy-and-burn, 1% operations, exact `BULL` mint suffixes, and durable audit/recovery logging. It supersedes the earlier 80/20 target for new development. This branch currently contains the plan; the runtime behavior and historical worker described below have not been migrated or activated.
+
 ## Launch and reward model
 
 The launchpad's intended model allocates **80% of each launched coin's creator rewards to buying back that coin's own token**, then permanently burns the purchased tokens. The remaining 20% is retained in the treasury. This is a reward allocation, **not an 80% burn of the initial token supply** and not a trading tax. The launch UI describes native-token pairing through pump.fun; actual pair support depends on the selected asset and protocol configuration.
