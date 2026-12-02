@@ -1,6 +1,6 @@
 # The Bull Pad — SOL rewards implementation plan
 
-Status: plan-first branch; runtime implementation and financial activation are not included in this change.
+Status: P0 planning is committed. The [P1 foundation](../../services/sol-rewards/README.md) adds policy/authentication, receipt accounting, audit and notification-outbox code with local tests. On-chain lock verification, production deployment and financial activation remain incomplete and disabled.
 
 Updated: December 2, 2026 (America/Los_Angeles).
 
@@ -139,7 +139,13 @@ Later official-coin batches may combine source contributions, with deterministic
 
 These block activation, not the plan, local interfaces or offline development. Do not request private keys in chat.
 
-## Verification of this plan change
+## P1 implementation verification
+
+The foundation implementation passed 31 dedicated tests, including actual PostgreSQL concurrency/rollback, 500 synthetic coins, lost connections and commit responses, audit integrity, bounded logging, and direct launch-handler authorization. Existing claim/cycle tests passed 65/65. Lint and the frontend build passed.
+
+The untouched `8fb170c` baseline reproduces the 3 historical treasury transaction-size failures and the same 426 frontend typecheck diagnostics. These remain recorded release blockers; this implementation does not relax transaction limits or represent the old tests as passing. See the [foundation handoff](../../services/sol-rewards/README.md) for commands, database role boundaries and remaining infrastructure/chain-verification work.
+
+## P0 verification (historical)
 
 On December 2, an isolated installation of the official Pump SDK 4.1.0 and PumpSwap SDK 2.1.0 successfully built and decoded unsigned `createV2`, `createFeeSharingConfig` and `updateFeeSharesV2` instructions. The decoded final shares were exactly treasury 1000 and a public-key test fixture 9000. The installed IDL included revoked-sharing-admin error 6009. Base58 decoding rejected `bull` and accepted `BULL`.
 

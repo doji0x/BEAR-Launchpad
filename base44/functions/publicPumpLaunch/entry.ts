@@ -1,3 +1,5 @@
+import { requireAdmin } from '../../shared/solRewards/admin.js';
+import { auditEvent, emitOperationalEvent } from '../../shared/solRewards/audit.js';
 import { Buffer } from 'node:buffer';
 import BN from 'npm:bn.js@5.2.2';
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.48';
@@ -49,16 +51,23 @@ async function verifySubmitToken(messageBytes, token) {
 }
 
 export default async function(req: Request): Promise<Response> {
+  const correlationId = crypto.randomUUID();
   try {
     if (req.method !== 'POST') return Response.json({ error: 'Use POST.' }, { status: 405 });
+    const base44 = createClientFromRequest(req);
+    const access = await requireAdmin(base44, { correlationId });
+    if (access.response) return access.response;
     const text = await req.text();
     if (text.length > 24000) return Response.json({ error: 'Launch request is too large.' }, { status: 413 });
-    const body = JSON.parse(text);
+    let body;
+    try { body = JSON.parse(text); }
+    catch { return Response.json({ error: 'Invalid JSON request.', correlationId }, { status: 400 }); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return Response.json({ error: 'Invalid request.', correlationId }, { status: 400 });
     if (body.action === 'prepare' && (!/^\d+(\.\d+)?$/.test(String(body.firstBuyAmount || '').trim()) || !Number.isFinite(Number(body.firstBuyAmount)) || Number(body.firstBuyAmount) <= 0)) return Response.json({ error: 'A positive first-buy amount is required for every launch.' }, { status: 400 });
     if (body.network !== 'mainnet-beta') return Response.json({ error: 'pump.fun launches are available on mainnet only. Switch the network to Mainnet.' }, { status: 400 });
     const rpcUrl = secrets.get('SOLANA_RPC_URL');
     await assertMainnet(rpcUrl);
-    if (body.action === 'check' || body.action === 'checkNormal') return Response.json(await checkPublicLaunch(createClientFromRequest(req), rpcUrl, body));
+    if (body.action === 'check' || body.action === 'checkNormal') return Response.json(await checkPublicLaunch(base44, rpcUrl, body));
     if (body.action === 'deleteSaved') {
       const requestId = String(body.requestId || ''), walletAddress = String(body.walletAddress || '');
       if (!requestIdPattern.test(requestId) || !addressPattern.test(walletAddress)) return Response.json({ error: 'Invalid saved launch.' }, { status: 400 });
@@ -67,7 +76,7 @@ export default async function(req: Request): Promise<Response> {
       let authorized = false;
       try { authorized = signature.length <= 128 && verifySignedMessage(message, signature, walletAddress); } catch { /* Invalid wallet signature. */ }
       if (!authorized) return Response.json({ error: 'Approve deletion with the original Phantom wallet.' }, { status: 403 });
-      const attempts = createClientFromRequest(req).asServiceRole.entities.PublicLaunchAttempt;
+      const attempts = base44.asServiceRole.entities.PublicLaunchAttempt;
       const [row] = await attempts.filter({ requestId, walletAddress });
       if (!row) return Response.json({ deleted: true });
       if (row.status === 'confirmed' || await isLaunched(rpcUrl, row.coinMint, row.bondingCurve)) return Response.json({ error: 'This coin is already live. Check its status instead; live coin metadata must remain available.' }, { status: 409 });
@@ -86,7 +95,7 @@ export default async function(req: Request): Promise<Response> {
       try { transaction = VersionedTransaction.deserialize(Buffer.from(encoded, 'base64')); }
       catch { return Response.json({ error: 'Invalid signed launch transaction.' }, { status: 400 }); }
       if (!await verifySubmitToken(transaction.message.serialize(), String(body.submitToken || ''))) return Response.json({ error: 'This signed transaction does not match the prepared public launch.' }, { status: 403 });
-      const attempts = createClientFromRequest(req).asServiceRole.entities.PublicLaunchAttempt;
+      const attempts = base44.asServiceRole.entities.PublicLaunchAttempt;
       const requestId = String(body.requestId || '');
       const [attempt] = requestIdPattern.test(requestId) ? await attempts.filter({ requestId }) : [];
       // The coin mint keypair lives in the launching user's browser; it signs there and
@@ -108,7 +117,7 @@ export default async function(req: Request): Promise<Response> {
     if (body.action === 'resume') {
       const walletAddress = String(body.walletAddress || '').trim();
       if (!addressPattern.test(walletAddress)) return Response.json({ error: 'Invalid wallet address.' }, { status: 400 });
-      const records = await createClientFromRequest(req).asServiceRole.entities.PublicLaunchAttempt.filter({ walletAddress, status: { $ne: 'confirmed' } }, '-created_date', 100);
+      const records = await base44.asServiceRole.entities.PublicLaunchAttempt.filter({ walletAddress, status: { $ne: 'confirmed' } }, '-created_date', 100);
       return Response.json({ attempts: records.map(publicAttempt) });
     }
     if (body.action === 'confirmSharing') {
@@ -154,7 +163,7 @@ export default async function(req: Request): Promise<Response> {
       const status = state?.err ? 'failed' : launched ? 'confirmed' : 'pending';
       const requestId = String(body.requestId || '');
       if (status !== 'pending' && requestIdPattern.test(requestId)) {
-        const attempts = createClientFromRequest(req).asServiceRole.entities.PublicLaunchAttempt;
+        const attempts = base44.asServiceRole.entities.PublicLaunchAttempt;
         const [attempt] = await attempts.filter({ requestId });
         if (attempt) await attempts.update(attempt.id, { status, signature, checkedAt: new Date().toISOString() });
       }
@@ -182,12 +191,12 @@ export default async function(req: Request): Promise<Response> {
     catch (error) { return Response.json({ error: error.message }, { status: 403 }); }
     const mintKey = new PublicKey(coinMint);
     const bondingCurve = bondingCurvePda(mintKey).toBase58();
-    const attempts = createClientFromRequest(req).asServiceRole.entities.PublicLaunchAttempt;
+    const attempts = base44.asServiceRole.entities.PublicLaunchAttempt;
     let [attempt] = await attempts.filter({ requestId: input.requestId });
     if (attempt && (attempt.walletAddress !== walletAddress || attempt.coinMint !== coinMint || attempt.name !== input.name || attempt.symbol !== input.symbol || (attempt.inscribedMint || '') !== input.inscribedMint || (launchMode === 'upload' && attempt.metadataUrl !== input.metadataUrl))) return Response.json({ error: 'Saved launch identity cannot be changed. Resume with the original details.' }, { status: 409 });
     const launchSummary = { ...input, walletAddress, coinMint, bondingCurve, quoteSymbol: pair.symbol, rewards: { creatorFeeBps: input.creatorFeeBps, holderReward: input.holderReward, customSplit: recipients.length > 0 }, feeRecipients: recipients, socials };
     if (attempt) {
-      const checked = await checkPublicLaunch(createClientFromRequest(req), rpcUrl, { requestId: input.requestId, walletAddress });
+      const checked = await checkPublicLaunch(base44, rpcUrl, { requestId: input.requestId, walletAddress });
       attempt = { ...attempt, ...checked.attempt };
       if (attempt.status === 'confirmed') return Response.json({ ...publicAttempt(attempt), quoteSymbol: pair.symbol, alreadyLaunched: true });
       if (attempt.status === 'pending') return Response.json({ error: 'This launch is still pending. Check it before requesting another approval.' }, { status: 409 });
@@ -255,7 +264,8 @@ export default async function(req: Request): Promise<Response> {
     // can be compared against it instead of guessed at.
     const preflight = { ok: !simulation.err, error: simulation.err ? (typeof simulation.err === 'string' ? simulation.err : JSON.stringify(simulation.err)) : '', unitsConsumed: simulation.unitsConsumed || 0, logs: (simulation.logs || []).slice(-12) };
     return Response.json({ ...launchSummary, metadataUrl: uri, imageUrl: resolvedImageUrl, transaction: encoded, submitToken, attemptId: attempt.id, lastValidBlockHeight: latest.lastValidBlockHeight, preflight });
-  } catch (error) {
-    return Response.json({ error: error.message || 'Unable to prepare the public launch.' }, { status: 500 });
+  } catch {
+    try { emitOperationalEvent(auditEvent('request.failed', { route: 'publicPumpLaunch', reasonCode: 'INTERNAL_ERROR' }, { correlationId })); } catch { /* Optional telemetry; request still fails. */ }
+    return Response.json({ error: 'Unable to process the launch request.', correlationId }, { status: 500 });
   }
 }
