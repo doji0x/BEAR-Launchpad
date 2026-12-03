@@ -36,7 +36,14 @@ for (const [label, quoteMint, token] of [['SOL', spl.NATIVE_MINT, spl.TOKEN_PROG
     const f = await fixture(quoteMint, token), other = await fixture(quoteMint, token);
     // Add both full stable and existing protocol fee recipients to a realistic
     // persistent table, never mint/user-dependent accounts.
-    const addresses = stable([f.instructions, other.instructions]);
+    const stableKeys = stable([f.instructions, other.instructions]);
+    // SDK 2.0.0 selects buyback fee recipients randomly. A two-probe
+    // intersection can omit those static protocol accounts (and quote ATAs).
+    const buyLayout = sdk.getPumpProgram(null).idl.instructions.find(ix => ix.name === 'buyV2');
+    const feeNames = ['feeRecipient', 'associatedQuoteFeeRecipient', 'buybackFeeRecipient', 'associatedQuoteBuybackFeeRecipient'];
+    const feeKeys = [f, other].flatMap(item => feeNames.map(name => item.instructions.at(-1).keys[buyLayout.accounts.findIndex(a => a.name === name)].pubkey));
+    const addresses = [...new Map([...stableKeys, ...feeKeys].map(k => [k.toBase58(), k])).values()];
+    assert.ok(addresses.every(k => ![f.mint.publicKey, f.payer.publicKey, other.mint.publicKey, other.payer.publicKey].some(signer => k.equals(signer))));
     const alt = table(addresses);
     const ixs = [ComputeBudgetProgram.setComputeUnitLimit({ units: 1000000 }), ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 1000 }), ...f.instructions];
     await tools.validateInstructions(ixs, f.input);

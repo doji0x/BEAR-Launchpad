@@ -5,9 +5,13 @@
 - **Repository:** [doji0x/BEAR-Launchpad](https://github.com/doji0x/BEAR-Launchpad)
 - **Published app:** [solvalidate.base44.app](https://solvalidate.base44.app)
 
-## Launch and reward model
+## SOL rewards implementation
 
-The launchpad's intended model allocates **80% of each launched coin's creator rewards to buying back that coin's own token**, then permanently burns the purchased tokens. The remaining 20% is retained in the treasury. This is a reward allocation, **not an 80% burn of the initial token supply** and not a trading tax. The launch UI describes native-token pairing through pump.fun; actual pair support depends on the selected asset and protocol configuration.
+The [SOL rewards implementation plan](docs/sol-rewards/implementation-plan.md) specifies the next release: SOL pairs, locked 10% treasury / 90% worker recipients, 15% official-coin buy-and-burn, 74% originating-coin buy-and-burn, 1% operations, exact `BULL` mint suffixes, and durable audit/recovery logging. It supersedes the earlier 80/20 target for new development. The [implementation handoff](services/sol-rewards/README.md) covers the P1 ledger/audit foundation and P2 atomic create-and-lock builder, independent transaction review, and persisted finalized-lock verifier. Legacy creation and reward-edit routes return 410 on this branch; saved status checks remain. The frontend displays launches as paused. The [P2 verification record](docs/sol-rewards/p2-implementation.md) separates tested code from the remaining live-chain and gateway gates. Financial activation is disabled; the historical worker described below has not been migrated. This branch has not been deployed.
+
+## Historical launch and reward model
+
+The historical model allocates **80% of each launched coin's creator rewards to buying back that coin's own token**, then permanently burns the purchased tokens. The remaining 20% is retained in the treasury. This is a reward allocation, **not an 80% burn of the initial token supply** and not a trading tax. The launch UI describes native-token pairing through pump.fun; actual pair support depends on the selected asset and protocol configuration. New development follows the SOL policy above; historical records retain their original policy.
 
 Buybacks and burns do not guarantee price appreciation, liquidity, or a coin's survival.
 
@@ -17,7 +21,7 @@ The site branding, per-coin reward messaging, and admin-only launch route do not
 
 - The existing reward worker is **single-mint**, not an automatic service for every newly launched coin. Per-coin automation requires isolated mint-specific reward sources, accounting, cycles, and authorization before activation.
 - The buyback worker still targets its previously configured mint. The site rename does not change that mint or redirect rewards. Verify the configured mint before activating automation.
-- `/launch-coin` requires a signed-in admin in the frontend. `/launch` and `/atomic-v1` redirect through that guarded route. Frontend gating does **not** establish admin enforcement for every launch API; backend enforcement must be reviewed separately.
+- `/launch-coin` requires a signed-in admin in the frontend. `/launch` and `/atomic-v1` redirect through that guarded route. This branch authenticates historical launch handlers before privileged work and retires creation/reward-edit routes while the new atomic-lock gateway is completed. Hosted enforcement requires coordinated redeployment; locally verified code is not evidence that an existing coin is locked.
 - Automation is explicitly enabled or paused through the admin dashboard. A scheduled check does not guarantee transaction completion within that interval.
 
 ## App features

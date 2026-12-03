@@ -1,0 +1,45 @@
+{
+  "documentKind": "design-example-not-runtime-config",
+  "policyId": "bullpad-sol-creator-rewards-v1",
+  "activationEnabled": false,
+  "cluster": "mainnet-beta",
+  "quoteMint": "So11111111111111111111111111111111111111112",
+  "treasuryAddress": "2VxQDDJc5TJr8axa3pnP1SzE6Mko3EcHUvLNrNhh7Nng",
+  "workerAddress": null,
+  "officialMint": null,
+  "creatorRewardSharesBps": {
+    "treasury": 1000,
+    "worker": 9000
+  },
+  "grossRewardAllocationBps": {
+    "treasury": 1000,
+    "officialBuyAndBurn": 1500,
+    "originatingCoinBuyAndBurn": 7400,
+    "operations": 100
+  },
+  "workerAllocationWeights": {
+    "denominator": 90,
+    "officialBuyAndBurn": 15,
+    "originatingCoinBuyAndBurn": 74,
+    "operations": 1
+  },
+  "mintSuffix": "BULL",
+  "mintSuffixCaseSensitive": true,
+  "adminOnlyLaunch": true,
+  "atomicCreateAndFeeLockRequired": true,
+  "sharingAdminRevocationRequired": true,
+  "holderRewards": false,
+  "cashback": false,
+  "mayhem": false,
+  "creatorTradingFeeSource": "pump-standard-sol-schedule",
+  "durableAuditRequiredBeforeSigning": true,
+  "simulationRequiredForNewSpend": true,
+  "operatingSeedLamports": null,
+  "operatingFloorLamports": null,
+  "maximumCycleSpendLamports": null,
+  "maximumDailySpendLamports": null,
+  "maximumPriorityFeeLamports": null,
+  "maximumSlippageBps": null,
+  "maximumPriceImpactBps": null,
+  "requiredUnsetFieldsBlockActivation": true
+}
