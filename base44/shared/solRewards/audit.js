@@ -5,23 +5,28 @@ const events = {
   'auth.unavailable': ['route', 'reasonCode'],
   'request.failed': ['route', 'reasonCode'],
   'policy.registered': ['sourceMint', 'policyHash'],
+  'launch.approved': ['sourceMint', 'policyHash', 'requestId', 'intentHash', 'messageHash', 'deploymentHash', 'simulationHash', 'slot', 'stage'],
+  'reward_lock.verified': ['sourceMint', 'policyHash', 'requestId', 'signature', 'evidenceHash', 'stateHash', 'deploymentHash', 'slot', 'sharingConfig'],
+  'reward_lock.rejected': ['sourceMint', 'policyHash', 'requestId', 'reasonCode'],
   'receipt.accepted': ['sourceMint', 'policyHash', 'receiptId', 'signature', 'instructionPath', 'amountLamports', 'slot', 'evidenceHash'],
   'receipt.duplicate': ['sourceMint', 'policyHash', 'receiptId'],
   'allocation.credited': ['sourceMint', 'policyHash', 'receiptId', 'amountLamports', 'purpose'],
 };
-const reasons = ['UNAUTHENTICATED', 'ADMIN_REQUIRED', 'AUTH_UNAVAILABLE', 'INTERNAL_ERROR'];
+const reasons = ['UNAUTHENTICATED', 'ADMIN_REQUIRED', 'AUTH_UNAVAILABLE', 'INTERNAL_ERROR', 'LOCK_NOT_VERIFIED'];
 const optional = ['targetMint', 'causationId', 'actorRef', 'traceId', 'spanId'];
 const serviceVersion = 'sol-rewards-foundation/0.1.0';
 const validators = {
-  sourceMint: address, targetMint: address, policyHash: hashValue, evidenceHash: hashValue, actorRef: hashValue,
-  receiptId: uuid, causationId: uuid, signature,
+  sourceMint: address, targetMint: address, sharingConfig: address, policyHash: hashValue, evidenceHash: hashValue, actorRef: hashValue,
+  intentHash: hashValue, messageHash: hashValue, deploymentHash: hashValue, simulationHash: hashValue, stateHash: hashValue,
+  receiptId: uuid, requestId: uuid, causationId: uuid, signature,
   amountLamports: atomic, slot: atomic,
   traceId: value => requireValue(typeof value === 'string' && /^(?!0{32}$)[a-f0-9]{32}$/.test(value), 'INVALID_TRACE'),
   spanId: value => requireValue(typeof value === 'string' && /^(?!0{16}$)[a-f0-9]{16}$/.test(value), 'INVALID_TRACE'),
   instructionPath: value => requireValue(typeof value === 'string' && /^(0|[1-9][0-9]{0,4})(\/(0|[1-9][0-9]{0,4})){0,7}$/.test(value), 'INVALID_PATH'),
-  route: value => requireValue(['publicPumpLaunch', 'solRewards'].includes(value), 'INVALID_ROUTE'),
+  route: value => requireValue(['publicPumpLaunch', 'launchPumpCoin', 'atomicV1PumpLaunch', 'solRewards'].includes(value), 'INVALID_ROUTE'),
   reasonCode: value => requireValue(reasons.includes(value), 'INVALID_REASON'),
   purpose: value => requireValue(['official', 'child', 'operations'].includes(value), 'INVALID_PURPOSE'),
+  stage: value => requireValue(['create_lock', 'create_lock_buy'].includes(value), 'INVALID_LAUNCH_STAGE'),
 };
 
 // No arbitrary message, error, metadata, headers or context field is accepted.
@@ -35,7 +40,7 @@ export function auditEvent(type, fields, { correlationId, occurredAt = new Date(
   requireValue(!fields.spanId || fields.traceId, 'INVALID_TRACE');
   uuid(correlationId);
   requireValue(typeof occurredAt === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(occurredAt) && new Date(occurredAt).toISOString() === occurredAt, 'INVALID_TIME');
-  const rejected = type === 'auth.denied';
+  const rejected = type === 'auth.denied' || type === 'reward_lock.rejected';
   const unavailable = type === 'auth.unavailable' || type === 'request.failed';
   return { schemaVersion: 1, serviceVersion, cluster: 'mainnet-beta', eventId: crypto.randomUUID(), eventType: type,
     severity: unavailable ? 'ERROR' : rejected ? 'WARN' : 'INFO', outcome: unavailable ? 'unavailable' : rejected ? 'denied' : 'success',

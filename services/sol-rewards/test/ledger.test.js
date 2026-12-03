@@ -17,7 +17,9 @@ before(async () => {
   assert.equal(options.application_name, 'bullpad-disposable-test');
   owner = new pg.Pool(options);
   await owner.query(await readFile(new URL('../migrations/001_foundation.sql', import.meta.url), 'utf8'));
-  await owner.query('CREATE ROLE sol_rewards_writer NOLOGIN; CREATE ROLE sol_rewards_reader NOLOGIN');
+  for (const role of ['sol_rewards_writer', 'sol_rewards_reader']) {
+    if (!(await owner.query('SELECT 1 FROM pg_roles WHERE rolname=$1', [role])).rowCount) await owner.query(`CREATE ROLE ${role} NOLOGIN`);
+  }
   await owner.query(await readFile(new URL('../migrations/worker-grants.sql', import.meta.url), 'utf8'));
   writer = new pg.Pool({ ...options, options: '-c role=sol_rewards_writer' });
   reader = new pg.Pool({ ...options, options: '-c role=sol_rewards_reader' });

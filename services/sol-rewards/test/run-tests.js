@@ -22,7 +22,7 @@ const database = new EmbeddedPostgres({ databaseDir: join(directory, 'data'), us
 try {
   await database.initialise(); await database.start();
   const testDirectory = fileURLToPath(new URL('.', import.meta.url));
-  const files = process.argv.includes('--database') ? ['ledger.test.js'] : (await readdir(testDirectory)).filter(file => file.endsWith('.test.js')).sort();
+  const files = process.argv.includes('--database') ? ['launch-registry.test.js', 'ledger.test.js'] : (await readdir(testDirectory)).filter(file => file.endsWith('.test.js')).sort();
   const options = { host: '127.0.0.1', port, user: 'postgres', password, database: 'postgres', max: 8, connectionTimeoutMillis: 5000, application_name: 'bullpad-disposable-test' };
   const child = spawn(process.execPath, ['--test', '--test-concurrency=1', ...files.map(file => join(testDirectory, file))], {
     stdio: 'inherit', env: { ...process.env, BULLPAD_TEST_DATABASE_CONFIG: JSON.stringify(options) },

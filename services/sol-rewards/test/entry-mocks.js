@@ -12,3 +12,5 @@ export const Connection = forbidden, TransactionMessage = forbidden, VersionedTr
   resolveLaunchSource = forbidden, parseRecipients = forbidden, supportedPairOptions = forbidden,
   resolveSupportedPair = forbidden, tokenBalance = forbidden, checkPublicLaunch = forbidden,
   publicAttempt = forbidden, verifySignedMessage = forbidden;
+
+export const settleAttempt = forbidden, confirmAtomicV1Launch = forbidden, requestPattern = /^[0-9a-f-]{36}$/i;

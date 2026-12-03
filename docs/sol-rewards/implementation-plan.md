@@ -31,6 +31,12 @@ Companion specifications:
 - [BULL mint inventory and signing](vanity-mints.md)
 - [Non-activatable policy example](policy.example.json)
 
+## Current implementation status — December 3, 2026
+
+P0 and the P1 foundation are committed. P2's atomic SOL creation/10–90 lock builder, backend/browser transaction review, pinned finalized state verifier, immutable launch approval/proof storage, and legacy-route retirement are implemented and tested locally. See [P2 implementation and evidence](p2-implementation.md).
+
+P2's release gate remains open: no deployed-program second-update rejection, real recipient payout, hosted gateway, or production lock evidence is claimed. Launches remain paused. P3 must add encrypted BULL inventory, the restricted mint signer and exact-message submission/recovery before the new gateway can replace the retired routes. Worker and official public mint inputs are still unset.
+
 ## Starting point and prior work
 
 The branch `feat/sol-rewards-locking-observability` starts from current `main`, commit [`9862cb81a8f4e6de2d0596d76a66edee9005f51c`](https://github.com/doji0x/BEAR-Launchpad/commit/9862cb81a8f4e6de2d0596d76a66edee9005f51c), preserving The Bull Pad branding and latest app changes.
@@ -44,7 +50,7 @@ The December 1 reports are the background evidence:
 
 These reports are retained in the project conversation. All requirements needed to implement this branch are restated here, with public source references below.
 
-Current-main findings that must be addressed:
+Original main findings (P2 resolutions are recorded above):
 
 | Area | Evidence and required change |
 | --- | --- |
@@ -143,7 +149,7 @@ These block activation, not the plan, local interfaces or offline development. D
 
 The foundation implementation passed 31 dedicated tests, including actual PostgreSQL concurrency/rollback, 500 synthetic coins, lost connections and commit responses, audit integrity, bounded logging, and direct launch-handler authorization. Existing claim/cycle tests passed 65/65. Lint and the frontend build passed.
 
-The untouched `8fb170c` baseline reproduces the 3 historical treasury transaction-size failures and the same 426 frontend typecheck diagnostics. These remain recorded release blockers; this implementation does not relax transaction limits or represent the old tests as passing. See the [foundation handoff](../../services/sol-rewards/README.md) for commands, database role boundaries and remaining infrastructure/chain-verification work.
+The untouched `8fb170c` baseline reproduces the 3 historical treasury transaction-size failures and the same 426 frontend typecheck diagnostics. These were the P1 baseline blockers. P2 fixes the treasury fixture’s missing static protocol fee accounts and records current results separately; the transaction limit is unchanged. See the [foundation handoff](../../services/sol-rewards/README.md) for commands, database role boundaries and remaining infrastructure/chain-verification work.
 
 ## P0 verification (historical)
 

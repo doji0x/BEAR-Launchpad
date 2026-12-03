@@ -1,6 +1,6 @@
 # Reward locking and administrator authorization
 
-Status: required design and acceptance contract, not a claim that current launches already comply.
+Status: required design and acceptance contract. The [P2 implementation](p2-implementation.md) supplies tested builders and verifiers; it does not establish that hosted or historical launches comply.
 
 ## What is being locked
 
