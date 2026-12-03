@@ -70,6 +70,8 @@ This is an intentional deployment impact, not a claim about the currently hosted
 
 The suite creates no real BULL mint. Public BULL addresses and chain responses are synthetic fixtures; normal ephemeral Ed25519 keys test signatures separately. Persistence tests label their injected synthetic verifier explicitly. Tests do not prove deployed-program revocation, real payout rounding, hosted authentication, browser wallet behavior or live migration handling.
 
+GitHub verification for code commit `db85d32090062e58956bf110c6a6741dc54a1a62`: [SOL rewards](https://github.com/doji0x/BEAR-Launchpad/actions/runs/47149325081), [creator claims](https://github.com/doji0x/BEAR-Launchpad/actions/runs/47149325375), and [treasury](https://github.com/doji0x/BEAR-Launchpad/actions/runs/47149325098) workflows pass. The [historical Atomic V1 workflow](https://github.com/doji0x/BEAR-Launchpad/actions/runs/47149325076) remains red: its React job references the already-deleted `src/pages/PublicAtomicV1Launch.jsx`, and its base/head application jobs fail the existing root typecheck. The [preceding P1 run](https://github.com/doji0x/BEAR-Launchpad/actions/runs/46924303846) has the same missing-page and typecheck failures. Its SDK roundtrip, offline contracts and submit-button tests pass. Overall repository CI is not green; repair the obsolete React harness and historical typing before release.
+
 Commands from the repository root:
 
 ```sh
