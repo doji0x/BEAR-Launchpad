@@ -101,6 +101,8 @@ Validation includes 500 simultaneous reservations, same-request replay, quotas, 
 | Lint and frontend build | Pass; the preexisting bundle-size advisory remains. |
 | Root typecheck | Fails with 418 existing diagnostics versus 426 at the recorded baseline; zero added diagnostic text after line-number normalization. This is not a typecheck pass. |
 
+GitHub CI for code commit [`c61da0930e2ec87daedd7473b70e098b65b1033b`](https://github.com/doji0x/BEAR-Launchpad/commit/c61da0930e2ec87daedd7473b70e098b65b1033b): [SOL rewards](https://github.com/doji0x/BEAR-Launchpad/actions/runs/47664539817), [creator claims](https://github.com/doji0x/BEAR-Launchpad/actions/runs/47664539668) and [treasury](https://github.com/doji0x/BEAR-Launchpad/actions/runs/47664539747) pass. The [historical Atomic V1 workflow](https://github.com/doji0x/BEAR-Launchpad/actions/runs/47664539748) remains red: `react-launch-flow` fails on missing `src/pages/PublicAtomicV1Launch.jsx`; application head/base jobs report 418/426 type diagnostics. Its SDK roundtrip, offline contracts and submit-button checks pass. These match the inherited failures documented in P2; overall repository CI is not green.
+
 Commands:
 
 ```sh
