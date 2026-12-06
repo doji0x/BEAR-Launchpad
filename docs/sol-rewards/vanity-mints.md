@@ -2,6 +2,8 @@
 
 The user selected the exact case-sensitive suffix `BULL` on December 2, 2026.
 
+The [P3 implementation record](p3-implementation.md) now documents the tested service core, capacity sample and remaining custody/gateway/Phantom acceptance gates. This specification does not imply production activation.
+
 ## Feasibility
 
 Solana public keys use Base58. The alphabet excludes lowercase `l`, so literal lowercase `bull` cannot appear as a mint suffix. `BULL` uses valid characters. The primary [bs58 implementation](https://github.com/cryptocoinjs/bs58/blob/master/src/cjs/index.cjs) contains the alphabet used by the encoding.
@@ -24,18 +26,17 @@ Store encrypted mint secrets in a dedicated vault or sealed inventory store; the
 stateDiagram-v2
     [*] --> Available
     Available --> Reserved: authenticated launch request
-    Reserved --> Available: never prepared or disclosed; safe lease release
+    Reserved --> Retired: abandoned before any signing intent
     Reserved --> Prepared: bind wallet and policy hash
     Prepared --> Signed: exact message validated
     Signed --> Finalized: creation and lock proven
     Prepared --> Quarantined: uncertain attempt
     Signed --> Quarantined: unknown submission
     Quarantined --> Finalized: reconcile original attempt
-    Quarantined --> Retired: safely abandoned
-    Finalized --> Retired: key retention policy satisfied
+    Quarantined --> Retired: no signing intent exists
 ```
 
-Database uniqueness and atomic reservation ensure a mint cannot be assigned to two launches. Rate-limit reservations, cap outstanding allocations per administrator, and reject invalid requests before consuming inventory.
+Database uniqueness and atomic reservation ensure a mint cannot be assigned to two launches. The implemented reservation discloses the mint immediately, so it has no return-to-available transition. Rate-limit reservations, cap outstanding allocations per administrator, and reject invalid requests before consuming inventory. Explicit retirement before a signing intent exists frees outstanding capacity but never reuses the mint. Signed retirement/deletion remains a separate release procedure.
 
 Lease expiry is not enough to recycle a mint that has been disclosed, prepared or signed. Such mints stay bound to the same launch while the saved messages/signatures are reconciled. If safely abandoned, retire them rather than reassigning them to a different user. Check chain account existence before preparation; quarantine unexpected occupancy or conflicting history.
 
@@ -45,9 +46,9 @@ When inventory is empty, show a clear waiting state and replenish it. Do not sil
 
 1. Authenticate the admin and verify the launching wallet's challenge/intent; bind wallet, mint, metadata, quote, recipients, policy hash and purchase bounds to the reservation.
 2. Build and validate one atomic create+lock message, plus first buy if it fits.
-3. The restricted mint signer signs only the approved account-creation message for this reservation. It is not a general wallet signing API.
-4. Phantom supplies the user's required payer/creator signature. Verify message identity and both signatures; preserve/reapply only a verified mint signature if the wallet adapter rebuilds the signature array.
-5. Save the signed transaction and identity before broadcast. Recovery uses the same mint and saved attempt; refresh does not reserve another mint or create another purchase.
+3. Phantom supplies the required payer/creator signature on the reviewed message, leaving the mint signature empty. Reject a rebuilt/changed message.
+4. The restricted mint signer verifies that wallet signature and fresh chain/program state, commits the signing intent, then adds only the mint signature. Verify both signatures and preserve the wallet signature exactly. It is not a general wallet signing API.
+5. Save the complete signed transaction and identity before broadcast. Recovery uses the same mint and saved attempt; refresh does not reserve another mint or create another purchase. P3 does not automatically refresh an expired blockhash; uncertain signed attempts remain quarantined for reconciliation.
 6. After finalization, verify token authorities and the fee lock independently. Retire/delete mint signing material only after the recovery and retention policy is satisfied.
 
 A mint account signature creates that account; it is distinct from token mint authority, freeze authority, metadata authority and reward-sharing admin authority. Verify the actual authority fields after launch rather than assuming that possessing or deleting the mint key changes them.
@@ -63,4 +64,4 @@ A mint account signature creates that account; it is distinct from token mint au
 - Prove create+lock remains atomic with vanity mint signatures and transaction-size fallback.
 - Search logs and public responses for test sentinel secrets; no secret or executable partial transaction appears outside its intended protected delivery/outbox path.
 
-No production vanity key was generated or committed by the plan change. Generator implementation and measured capacity are P3 deliverables, and can be developed alongside the financial engine without activating it.
+No production vanity key was generated or committed. P3 supplies the generator and encrypted-store interfaces, with a local sample of about 12,122 candidates/second (approximately 15.6 minutes per BULL match on average under the four-character model). Pre-generation is required; latency varies. Tests derive a deliberately public deterministic BULL signing vector, never a production inventory key. Managed provider integration, encrypted backup/restore and actual Phantom testing remain gates.

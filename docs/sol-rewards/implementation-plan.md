@@ -1,8 +1,8 @@
 # The Bull Pad — SOL rewards implementation plan
 
-Status: P0 planning is committed. The [P1 foundation](../../services/sol-rewards/README.md) adds policy/authentication, receipt accounting, audit and notification-outbox code with local tests. On-chain lock verification, production deployment and financial activation remain incomplete and disabled.
+Status: P0/P1 and the P2/P3 service core are implemented with local tests. The [service handoff](../../services/sol-rewards/README.md) and [P3 review](p3-implementation.md) distinguish implemented custody/recovery from remaining hosted and on-chain acceptance gates. Production deployment and financial activation remain disabled.
 
-Updated: December 2, 2026 (America/Los_Angeles).
+Updated: December 6, 2026 (America/Los_Angeles).
 
 ## Decisions and scope
 
@@ -31,11 +31,13 @@ Companion specifications:
 - [BULL mint inventory and signing](vanity-mints.md)
 - [Non-activatable policy example](policy.example.json)
 
-## Current implementation status — December 3, 2026
+## Current implementation status — December 6, 2026
 
 P0 and the P1 foundation are committed. P2's atomic SOL creation/10–90 lock builder, backend/browser transaction review, pinned finalized state verifier, immutable launch approval/proof storage, and legacy-route retirement are implemented and tested locally. See [P2 implementation and evidence](p2-implementation.md).
 
-P2's release gate remains open: no deployed-program second-update rejection, real recipient payout, hosted gateway, or production lock evidence is claimed. Launches remain paused. P3 must add encrypted BULL inventory, the restricted mint signer and exact-message submission/recovery before the new gateway can replace the retired routes. Worker and official public mint inputs are still unset.
+P3 adds bounded BULL generation, authenticated encrypted envelopes, one-use reservations, restricted wallet-first mint signing, durable signed transactions, fenced submission/reconciliation and expanded audit events. [P3 implementation and path review](p3-implementation.md) records the tested boundaries and conservative one-message-per-mint recovery rule. All 160 focused service/claim/treasury tests pass locally; lint/build pass, while the root typecheck retains 418 existing diagnostics.
+
+P2/P3 release gates remain open: no deployed-program second-update rejection, real recipient payout, managed production custody, hosted gateway, real Phantom integration or production lock evidence is claimed. Launches remain paused. Worker and official public mint inputs are still unset. P4 verified source-specific receipt ingestion and P5 purchase/burn execution remain unimplemented.
 
 ## Starting point and prior work
 

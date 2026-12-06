@@ -108,8 +108,11 @@ export async function prepareAtomicLaunch({ connection, intent, policy, lookupAd
   const latest = await connection.getLatestBlockhashAndContext('finalized');
   requireValue(Number.isSafeInteger(latest.context?.slot) && latest.context.slot >= 0 && Number.isSafeInteger(latest.value?.lastValidBlockHeight) && latest.value.lastValidBlockHeight > 0, 'INVALID_BLOCKHASH_CONTEXT');
   const programKeys = programPinKeys(programPins);
-  const snapshot = await connection.getMultipleAccountsInfoAndContext([...programKeys, pump.GLOBAL_PDA], { commitment: 'finalized', minContextSlot: latest.context.slot });
-  assertSnapshot(snapshot, latest.context.slot, 7, 'STALE_PROGRAM_SNAPSHOT');
+  const mint = key(intent.sourceMint);
+  const vacancyKeys = [mint,pump.feeSharingConfigPda(mint),pump.bondingCurvePda(mint),pump.canonicalPumpPoolPdaWithQuote(mint,spl.NATIVE_MINT)];
+  const snapshot = await connection.getMultipleAccountsInfoAndContext([...programKeys, pump.GLOBAL_PDA,...vacancyKeys], { commitment: 'finalized', minContextSlot: latest.context.slot });
+  assertSnapshot(snapshot, latest.context.slot, 11, 'STALE_PROGRAM_SNAPSHOT');
+  requireValue(snapshot.value.slice(7).every(info => info === null), 'MINT_ALREADY_OCCUPIED');
   const deploymentHash = await assertProgramSnapshot(programPins, snapshot.value.slice(0, 6));
   if (intent.firstBuy) {
     const info = snapshot.value[6];

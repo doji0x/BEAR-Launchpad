@@ -6,20 +6,35 @@ const events = {
   'request.failed': ['route', 'reasonCode'],
   'policy.registered': ['sourceMint', 'policyHash'],
   'launch.approved': ['sourceMint', 'policyHash', 'requestId', 'intentHash', 'messageHash', 'deploymentHash', 'simulationHash', 'slot', 'stage'],
+  'mint.inventory_added': ['sourceMint', 'envelopeHash'],
+  'mint.reserved': ['sourceMint', 'policyHash', 'requestId', 'actorRef'],
+  'mint.prepared': ['sourceMint', 'policyHash', 'requestId', 'messageHash'],
+  'mint.signing_authorized': ['sourceMint', 'policyHash', 'requestId', 'messageHash', 'transactionHash'],
+  'mint.signing_replayed': ['sourceMint', 'policyHash', 'requestId', 'messageHash', 'transactionHash'],
+  'mint.signing_rejected': ['sourceMint', 'policyHash', 'requestId', 'reasonCode'],
+  'mint.signing_unresolved': ['sourceMint', 'policyHash', 'requestId', 'reasonCode'],
+  'mint.signed': ['sourceMint', 'policyHash', 'requestId', 'messageHash', 'transactionHash', 'signature'],
+  'mint.quarantined': ['sourceMint', 'policyHash', 'requestId', 'reasonCode'],
+  'mint.retired': ['sourceMint', 'policyHash', 'requestId', 'actorRef'],
+  'launch.observed': ['sourceMint', 'policyHash', 'requestId', 'signature', 'observationCode', 'attemptCount', 'leaseEpoch'],
   'reward_lock.verified': ['sourceMint', 'policyHash', 'requestId', 'signature', 'evidenceHash', 'stateHash', 'deploymentHash', 'slot', 'sharingConfig'],
   'reward_lock.rejected': ['sourceMint', 'policyHash', 'requestId', 'reasonCode'],
   'receipt.accepted': ['sourceMint', 'policyHash', 'receiptId', 'signature', 'instructionPath', 'amountLamports', 'slot', 'evidenceHash'],
   'receipt.duplicate': ['sourceMint', 'policyHash', 'receiptId'],
   'allocation.credited': ['sourceMint', 'policyHash', 'receiptId', 'amountLamports', 'purpose'],
 };
-const reasons = ['UNAUTHENTICATED', 'ADMIN_REQUIRED', 'AUTH_UNAVAILABLE', 'INTERNAL_ERROR', 'LOCK_NOT_VERIFIED'];
+const reasons = ['UNAUTHENTICATED', 'ADMIN_REQUIRED', 'AUTH_UNAVAILABLE', 'INTERNAL_ERROR', 'LOCK_NOT_VERIFIED', 'RESERVATION_EXPIRED', 'MINT_UNUSABLE', 'SIGNING_NOT_VERIFIED', 'SIGNING_UNAVAILABLE'];
+const observations = ['SUBMISSION_ATTEMPTED','SUBMISSION_ACCEPTED','SUBMISSION_UNKNOWN','WAIT_FINALITY','READ_UNAVAILABLE','EXPIRED_UNRESOLVED','CHAIN_FAILURE','LOCK_NOT_VERIFIED','PROGRAM_OR_STATE_CHANGED','RETRY_LIMIT','FINALIZED'];
 const optional = ['targetMint', 'causationId', 'actorRef', 'traceId', 'spanId'];
 const serviceVersion = 'sol-rewards-foundation/0.1.0';
 const validators = {
   sourceMint: address, targetMint: address, sharingConfig: address, policyHash: hashValue, evidenceHash: hashValue, actorRef: hashValue,
   intentHash: hashValue, messageHash: hashValue, deploymentHash: hashValue, simulationHash: hashValue, stateHash: hashValue,
+  envelopeHash: hashValue, transactionHash: hashValue,
   receiptId: uuid, requestId: uuid, causationId: uuid, signature,
   amountLamports: atomic, slot: atomic,
+  attemptCount: atomic, leaseEpoch: value => atomic(value, { positive: true }),
+  observationCode: value => requireValue(observations.includes(value), 'INVALID_OBSERVATION'),
   traceId: value => requireValue(typeof value === 'string' && /^(?!0{32}$)[a-f0-9]{32}$/.test(value), 'INVALID_TRACE'),
   spanId: value => requireValue(typeof value === 'string' && /^(?!0{16}$)[a-f0-9]{16}$/.test(value), 'INVALID_TRACE'),
   instructionPath: value => requireValue(typeof value === 'string' && /^(0|[1-9][0-9]{0,4})(\/(0|[1-9][0-9]{0,4})){0,7}$/.test(value), 'INVALID_PATH'),
@@ -40,8 +55,10 @@ export function auditEvent(type, fields, { correlationId, occurredAt = new Date(
   requireValue(!fields.spanId || fields.traceId, 'INVALID_TRACE');
   uuid(correlationId);
   requireValue(typeof occurredAt === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(occurredAt) && new Date(occurredAt).toISOString() === occurredAt, 'INVALID_TIME');
-  const rejected = type === 'auth.denied' || type === 'reward_lock.rejected';
-  const unavailable = type === 'auth.unavailable' || type === 'request.failed';
+  const rejected = type === 'auth.denied' || type === 'reward_lock.rejected' || type === 'mint.quarantined' || type === 'mint.signing_rejected' ||
+    (type === 'launch.observed' && ['EXPIRED_UNRESOLVED','CHAIN_FAILURE','LOCK_NOT_VERIFIED','PROGRAM_OR_STATE_CHANGED','RETRY_LIMIT'].includes(fields.observationCode));
+  const unavailable = type === 'auth.unavailable' || type === 'request.failed' || type === 'mint.signing_unresolved' ||
+    (type === 'launch.observed' && ['SUBMISSION_UNKNOWN','READ_UNAVAILABLE'].includes(fields.observationCode));
   return { schemaVersion: 1, serviceVersion, cluster: 'mainnet-beta', eventId: crypto.randomUUID(), eventType: type,
     severity: unavailable ? 'ERROR' : rejected ? 'WARN' : 'INFO', outcome: unavailable ? 'unavailable' : rejected ? 'denied' : 'success',
     correlationId, occurredAt, ...fields };

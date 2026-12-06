@@ -106,7 +106,7 @@ test('lookup loading verifies owner/frozen/active/warm state and preserves real 
 test('preparation requires pinned program state and successful simulation; unavailable simulation never passes', async () => {
   const f = await launchFixture(), table = await fixtureTable(f), programs = await programFixtures();
   const connection = { getGenesisHash: async () => MAINNET_GENESIS, getLatestBlockhashAndContext: async () => ({ context: { slot: 90 }, value: { blockhash, lastValidBlockHeight: 500 } }),
-    getMultipleAccountsInfoAndContext: async keys => ({ context: { slot: 100 }, value: keys.length === 7 ? [...programs.accounts, null] : [lookupInfo(table)] }),
+    getMultipleAccountsInfoAndContext: async keys => ({ context: { slot: 100 }, value: keys.length === 11 ? [...programs.accounts, null,null,null,null,null] : [lookupInfo(table)] }),
     simulateTransaction: async () => ({ context: { slot: 101 }, value: { err: null, unitsConsumed: 250000 } }) };
   const input = { ...f, connection, lookupAddresses: [table.key.toBase58()], programPins: programs.pins };
   const result = await prepareAtomicLaunch(input);
@@ -130,7 +130,7 @@ test('first buy uses only live nonzero protocol fee recipients, distinct from th
   const encoded = Buffer.alloc(4096); const length = layout.layout.encode(global, encoded);
   const globalInfo = info(pump.PUMP_PROGRAM_ID, Buffer.concat([Buffer.from(layout.discriminator), encoded.subarray(0, length)]));
   const connection = { getGenesisHash: async () => MAINNET_GENESIS, getLatestBlockhashAndContext: async () => ({ context: { slot: 90 }, value: { blockhash, lastValidBlockHeight: 500 } }),
-    getMultipleAccountsInfoAndContext: async keys => ({ context: { slot: 100 }, value: keys.length === 7 ? [...programs.accounts, globalInfo] : [lookupInfo(table)] }),
+    getMultipleAccountsInfoAndContext: async keys => ({ context: { slot: 100 }, value: keys.length === 11 ? [...programs.accounts, globalInfo,null,null,null,null] : [lookupInfo(table)] }),
     simulateTransaction: async () => ({ context: { slot: 101 }, value: { err: null, unitsConsumed: 250000 } }) };
   const args = { ...f, connection, lookupAddresses: [table.key.toBase58()], programPins: programs.pins };
   assert.ok((await prepareAtomicLaunch(args)).transactionBytes <= 1232);

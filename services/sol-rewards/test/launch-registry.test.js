@@ -38,7 +38,7 @@ async function fixture() {
   const table = await fixtureTable(f), programs = await programFixtures();
   const connection = { getGenesisHash: async () => MAINNET_GENESIS, getBlockHeight: async () => 99,
     getLatestBlockhashAndContext: async () => ({ context: { slot: 90 }, value: { blockhash, lastValidBlockHeight: 500 } }),
-    getMultipleAccountsInfoAndContext: async keys => ({ context: { slot: 100 }, value: keys.length === 7 ? [...programs.accounts, null] : [lookupInfo(table)] }),
+    getMultipleAccountsInfoAndContext: async keys => ({ context: { slot: 100 }, value: keys.length === 11 ? [...programs.accounts, null,null,null,null,null] : [lookupInfo(table)] }),
     simulateTransaction: async () => ({ context: { slot: 101 }, value: { err: null, unitsConsumed: 250000 } }), getTransaction: async () => null };
   const ledger = createLedger({ pool: writer, verifyReceipt: async value => value });
   await ledger.registerPendingCoin({ sourceMint: f.intent.sourceMint, policy: f.policy });

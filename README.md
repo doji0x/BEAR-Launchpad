@@ -1,13 +1,13 @@
 # The Bull Pad
 
-**The Bull Pad** is a Solana launchpad focused on token buybacks and permanent supply burns. Coin launching is currently restricted to administrators in the app interface; wallet-based profiles, the social feed, and supported creator metadata editing remain available.
+**The Bull Pad** is a Solana launchpad focused on token buybacks and permanent supply burns. New launches are paused on this development branch while the SOL rewards system is completed; wallet-based profiles, the social feed, and supported creator metadata editing remain available.
 
 - **Repository:** [doji0x/BEAR-Launchpad](https://github.com/doji0x/BEAR-Launchpad)
 - **Published app:** [solvalidate.base44.app](https://solvalidate.base44.app)
 
 ## SOL rewards implementation
 
-The [SOL rewards implementation plan](docs/sol-rewards/implementation-plan.md) specifies the next release: SOL pairs, locked 10% treasury / 90% worker recipients, 15% official-coin buy-and-burn, 74% originating-coin buy-and-burn, 1% operations, exact `BULL` mint suffixes, and durable audit/recovery logging. It supersedes the earlier 80/20 target for new development. The [implementation handoff](services/sol-rewards/README.md) covers the P1 ledger/audit foundation and P2 atomic create-and-lock builder, independent transaction review, and persisted finalized-lock verifier. Legacy creation and reward-edit routes return 410 on this branch; saved status checks remain. The frontend displays launches as paused. The [P2 verification record](docs/sol-rewards/p2-implementation.md) separates tested code from the remaining live-chain and gateway gates. Financial activation is disabled; the historical worker described below has not been migrated. This branch has not been deployed.
+The [SOL rewards implementation plan](docs/sol-rewards/implementation-plan.md) specifies the next release: SOL pairs, locked 10% treasury / 90% worker recipients, 15% official-coin buy-and-burn, 74% originating-coin buy-and-burn, 1% operations, exact `BULL` mint suffixes, and durable audit/recovery logging. It supersedes the earlier 80/20 target for new development. The [implementation handoff](services/sol-rewards/README.md) covers the P1 ledger/audit foundation, P2 atomic locking/verifier, and P3 encrypted BULL inventory, restricted signing and saved-transaction recovery. Legacy creation and reward-edit routes return 410 on this branch; saved status checks remain. The [P3 implementation and path review](docs/sol-rewards/p3-implementation.md) separates tested code from the remaining custody, live-chain, gateway and wallet gates. Financial activation is disabled; the historical worker described below has not been migrated. This branch has not been deployed.
 
 ## Historical launch and reward model
 
@@ -26,8 +26,8 @@ The site branding, per-coin reward messaging, and admin-only launch route do not
 
 ## App features
 
-- **Admin coin launch:** Upload artwork, enter coin details, choose the first buy and supported pair/reward options, then approve through Phantom on `/launch-coin`. Public launch buttons are hidden from non-admin users.
-- **Admin V1 console:** `/admin/v1-launch` provides the separate server-signed V1 launch flow, subject to transaction-size, RPC, and network support.
+- **Admin coin launch:** `/launch-coin` displays paused availability and the fixed SOL rewards policy while the new gateway is completed. No creation signature is requested on this branch.
+- **Admin V1 console:** `/admin/v1-launch` preserves authorized historical status access. New V1 creation/signing is retired on this branch.
 - **Reward operations:** `/admin/buybacks` exposes claim status, reward-funded cycles, receipts, pause/resume controls, and recovery for the configured mint. Manual escrow claims stay in the treasury and do not automatically fund the reward cycle.
 - **Creator metadata editing:** `/edit-coin` supports authorized updates for eligible launches using the launching wallet's signed request. Served metadata changes do not rewrite immutable chain history or force external caches to refresh.
 - **Community:** Wallet-based profiles and a social feed are available at `/profile/:wallet` and `/feed`.
