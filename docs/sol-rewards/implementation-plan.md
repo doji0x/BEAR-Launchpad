@@ -1,6 +1,6 @@
 # The Bull Pad — SOL rewards implementation plan
 
-Status: P0/P1 and the P2/P3 service core are implemented. P4 now includes unsigned collection preparation, strict payout verification and durable external-history indexing; funding provenance and eligible cash reservations remain open. The [service handoff](../../services/sol-rewards/README.md) and [P3 review](p3-implementation.md) distinguish implemented custody/recovery from remaining hosted and on-chain acceptance gates. Production deployment and financial activation remain disabled.
+Status: P0/P1 and the P2/P3 service core are implemented. P4 now includes unsigned collection preparation, strict payout verification and durable external-history indexing; conservative same-transaction creator-sweep qualification is implemented, while complete historical attribution and eligible cash reservations remain open. The [service handoff](../../services/sol-rewards/README.md) and [P3 review](p3-implementation.md) distinguish implemented custody/recovery from remaining hosted and on-chain acceptance gates. Production deployment and financial activation remain disabled.
 
 Updated: December 8, 2026 (America/Los_Angeles).
 
@@ -37,7 +37,7 @@ P0 and the P1 foundation are committed. P2's atomic SOL creation/10–90 lock bu
 
 P3 adds bounded BULL generation, authenticated encrypted envelopes, one-use reservations, restricted wallet-first mint signing, durable signed transactions, fenced submission/reconciliation and expanded audit events. [P3 implementation and path review](p3-implementation.md) records the tested boundaries and conservative one-message-per-mint recovery rule. The P3 record retains its 160-test evidence; the P4 record carries the current check results. Root typecheck has historical diagnostics that remain a release blocker.
 
-P2/P3 release gates remain open: no deployed-program second-update rejection, real recipient payout, managed production custody, hosted gateway, real Phantom integration or production lock evidence is claimed. Launches remain paused. Worker and official public mint inputs are still unset. [P4 payout observation and history recovery](p4-implementation.md) are now implemented. All resulting proofs are explicitly non-spendable until vault-funding provenance and eligible cash reservations are implemented. P5 purchase/burn execution remains unimplemented.
+P2/P3 release gates remain open: no deployed-program second-update rejection, real recipient payout, managed production custody, hosted gateway, real Phantom integration or production lock evidence is claimed. Launches remain paused. Worker and official public mint inputs are still unset. [P4 payout observation and history recovery](p4-implementation.md) are now implemented. [Conservative sweep funding certificates](p4-funding-controls.md) now produce a separate qualified ledger. All projections remain explicitly non-spendable while complete historical attribution, shared cash reservations and live acceptance remain open. P5 purchase/burn execution remains unimplemented.
 
 ## Starting point and prior work
 

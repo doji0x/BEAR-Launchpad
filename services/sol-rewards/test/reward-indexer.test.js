@@ -9,6 +9,7 @@ import { createInventoryRegistrar, createMintReservations } from '../src/mint-in
 import { verifyAuditPage } from '../src/journal.js';
 import { assertProgramSnapshot } from '../src/program-pins.js';
 import { rewardFixture } from './reward-fixtures.js';
+import { fundingFixture } from './funding-fixtures.js';
 import { launchFixture, key } from './launch-fixtures.js';
 import { mint, receipt } from './fixtures.js';
 import { validateLaunchIntent } from '../../../base44/shared/solRewards/launchIntent.js';
@@ -19,9 +20,9 @@ before(async () => {
   options = JSON.parse(process.env.BULLPAD_TEST_DATABASE_CONFIG); assert.equal(options.host,'127.0.0.1');
   admin = new pg.Pool(options); await admin.query('CREATE DATABASE bullpad_reward_history');
   options = { ...options, database: 'bullpad_reward_history' }; owner = new pg.Pool(options);
-  for (const file of ['001_foundation.sql','002_launch_evidence.sql','003_mint_custody.sql','004_reward_history.sql']) await owner.query(await readFile(new URL(`../migrations/${file}`,import.meta.url),'utf8'));
+  for (const file of ['001_foundation.sql','002_launch_evidence.sql','003_mint_custody.sql','004_reward_history.sql','005_funding_qualification.sql']) await owner.query(await readFile(new URL(`../migrations/${file}`,import.meta.url),'utf8'));
   for (const role of ['sol_rewards_writer','sol_rewards_reader','sol_rewards_receipt_indexer']) if (!(await admin.query('SELECT 1 FROM pg_roles WHERE rolname=$1',[role])).rowCount) await admin.query(`CREATE ROLE ${role} NOLOGIN`);
-  for (const file of ['worker-grants.sql','receipt-grants.sql']) await owner.query(await readFile(new URL(`../migrations/${file}`,import.meta.url),'utf8'));
+  for (const file of ['worker-grants.sql','receipt-grants.sql','funding-grants.sql']) await owner.query(await readFile(new URL(`../migrations/${file}`,import.meta.url),'utf8'));
   indexerPool = new pg.Pool({ ...options,options: '-c role=sol_rewards_receipt_indexer' });
   reader = new pg.Pool({ ...options,options: '-c role=sol_rewards_reader' });
 });
@@ -48,8 +49,8 @@ async function enroll(f) {
   return launchSignature;
 }
 const listed = (signature,slot=200,err=null) => ({ signature,slot,err,confirmationStatus: 'finalized',blockTime: null,memo: null });
-async function fixture({ count = 1, slot = 200, ...rewardOptions } = {}) {
-  const base = await launchFixture({ sourceMint: mint(counter++) }), f = await rewardFixture({ fixture: base,slot,...rewardOptions }), launchSignature = await enroll(f);
+async function fixture({ count = 1, slot = 200, funding = false, ...rewardOptions } = {}) {
+  const base = await launchFixture({ sourceMint: mint(counter++) }), f = await (funding ? fundingFixture : rewardFixture)({ fixture: base,slot,...rewardOptions }), launchSignature = await enroll(f);
   const rewards = [f];
   for (let i=1;i<count;i++) rewards.push(await rewardFixture({ fixture: base,slot: slot+i,...rewardOptions }));
   const chain = { history: [...rewards].reverse().map(r => listed(r.signature,r.tx.slot)).concat(listed(launchSignature,100)),
@@ -209,6 +210,53 @@ test('new payouts arriving during pagination are collected on the next scan, wit
   f.chain.history.unshift(listed(latest.signature,250)); f.chain.transactions.set(latest.signature,latest.tx);
   await finish(f); assert.equal((await totals(f)).worker_received,'18000');
   await finish(f); assert.equal((await totals(f)).worker_received,'27000');
+});
+
+test('qualified allocations use only proven sweep fees and keep observed donations separate',async () => {
+  const f=await fixture({ funding: true,curveFee: 10000n,donation: 50000n }); await finish(f);
+  assert.equal((await totals(f)).worker_received,'54000');
+  const { rows: [qualified] }=await reader.query('SELECT * FROM sol_rewards.public_funding WHERE source_mint=$1',[f.intent.sourceMint]);
+  assert.equal(qualified.qualified_worker_lamports,'9000'); assert.equal(qualified.held_worker_lamports,'45000');
+  assert.equal(qualified.qualified_official_lamports,'1500'); assert.equal(qualified.qualified_child_lamports,'7400'); assert.equal(qualified.qualified_operations_lamports,'100'); assert.equal(qualified.spendable,false);
+  await owner.query('UPDATE sol_rewards.reward_cursors SET checkpoint_signature=$2,checkpoint_slot=100 WHERE source_mint=$1',[f.intent.sourceMint,f.launchSignature]);
+  await finish(f);
+  assert.equal((await owner.query('SELECT worker_qualified::text FROM sol_rewards.qualified_coin_state WHERE source_mint=$1',[f.intent.sourceMint])).rows[0].worker_qualified,'9000');
+});
+
+test('a held observation can gain a first certificate from complete evidence; an existing certificate cannot be replaced',async () => {
+  const f=await fixture({ funding: true,graduated: true,poolFee: 10000n }),originalBalances=f.tx.meta.preBalances;
+  f.tx.meta.preBalances=null; await finish(f);
+  assert.equal((await reader.query('SELECT qualified_worker_lamports FROM sol_rewards.public_funding WHERE source_mint=$1',[f.intent.sourceMint])).rows[0].qualified_worker_lamports,'0');
+  f.tx.meta.preBalances=originalBalances;
+  const rewind=() => owner.query('UPDATE sol_rewards.reward_cursors SET checkpoint_signature=$2,checkpoint_slot=100 WHERE source_mint=$1',[f.intent.sourceMint,f.launchSignature]);
+  await rewind(); await finish(f);
+  assert.equal((await reader.query('SELECT qualified_worker_lamports FROM sol_rewards.public_funding WHERE source_mint=$1',[f.intent.sourceMint])).rows[0].qualified_worker_lamports,'18000');
+  const keys=f.tx.transaction.message.getAccountKeys({ accountKeysFromLookups: f.tx.meta.loadedAddresses });
+  const authority=pump.ammCreatorVaultPda(pump.feeSharingConfigPda(key(f.intent.sourceMint))).toBase58();
+  const index=keys.keySegments().flat().findIndex(k => k.toBase58()===authority); f.tx.meta.preBalances[index]=100;
+  await rewind(); await f.step(); await assert.rejects(f.step(),/FUNDING_CERTIFICATE_CONFLICT/);
+  assert.equal((await owner.query('SELECT worker_qualified::text FROM sol_rewards.qualified_coin_state WHERE source_mint=$1',[f.intent.sourceMint])).rows[0].worker_qualified,'18000');
+});
+
+for (const table of ['funding_assessments','funding_certificates','qualified_coin_state','qualified_ledger_entries']) test(`${table} failure cannot leave a partially qualified receipt`,async () => {
+  const f=await fixture({ funding: true }); await f.step(); const before=await cursor(f);
+  await owner.query(`CREATE FUNCTION sol_rewards.fixture_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'FIXTURE_FUNDING_FAILURE'; END; $$;
+    CREATE TRIGGER fixture_failure BEFORE INSERT ON sol_rewards.${table} FOR EACH ROW EXECUTE FUNCTION sol_rewards.fixture_failure()`);
+  try { await assert.rejects(f.step(),/FIXTURE_FUNDING_FAILURE/); }
+  finally { await owner.query(`DROP TRIGGER fixture_failure ON sol_rewards.${table}; DROP FUNCTION sol_rewards.fixture_failure()`); }
+  assert.equal((await totals(f)).worker_received,'0'); assert.equal((await cursor(f)).revision,before.revision);
+  assert.equal((await owner.query('SELECT count(*)::int AS n FROM sol_rewards.qualified_coin_state WHERE source_mint=$1',[f.intent.sourceMint])).rows[0].n,0);
+  await finish(f);
+  assert.equal((await owner.query('SELECT worker_qualified::text FROM sol_rewards.qualified_coin_state WHERE source_mint=$1',[f.intent.sourceMint])).rows[0].worker_qualified,'9000');
+});
+
+test('funding history is immutable and public readers cannot inspect private assessment payloads',async () => {
+  const f=await fixture({ funding: true }); await finish(f);
+  await assert.rejects(indexerPool.query('UPDATE sol_rewards.funding_certificates SET qualified_worker_lamports=0'),/permission denied/);
+  await assert.rejects(owner.query('TRUNCATE sol_rewards.qualified_ledger_entries'),/APPEND_ONLY/);
+  await assert.rejects(reader.query('SELECT * FROM sol_rewards.funding_assessments'),/permission denied/);
+  const audit=(await owner.query('SELECT * FROM sol_rewards.audit_events WHERE aggregate_id=$1 ORDER BY sequence',[`mainnet-beta:${f.intent.sourceMint}`])).rows;
+  await verifyAuditPage(audit); assert.ok(audit.some(r => r.envelope.eventType==='funding.qualified'));
 });
 
 test('200 source coins share a worker without sharing credits or history positions', async () => {

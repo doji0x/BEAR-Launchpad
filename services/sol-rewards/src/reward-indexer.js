@@ -7,6 +7,7 @@ import { recordVerifiedReceipt } from './ledger.js';
 import { verifyRewardTransaction } from './reward-proof.js';
 import { pump } from './pump-adapter.js';
 import { MAINNET_GENESIS } from './launch.js';
+import { recordFundingAssessment } from './funding-ledger.js';
 
 const cursorQuery = 'SELECT * FROM sol_rewards.reward_cursors WHERE cluster=$1 AND source_mint=$2';
 const pendingQuery = `SELECT i.* FROM sol_rewards.reward_history_items i
@@ -42,7 +43,7 @@ function validatePage(page, cursor, limit) {
 }
 
 async function persistDistributions(client, source, verified, correlationId) {
-  for (const proof of verified.distributions) {
+  for (const [index,proof] of verified.distributions.entries()) {
     const e = proof.evidence;
     const credit = proof.receipt ? await recordVerifiedReceipt(client, proof.receipt, { correlationId }) : null;
     const inserted = await client.query(`INSERT INTO sol_rewards.distribution_proofs
@@ -56,6 +57,7 @@ async function persistDistributions(client, source, verified, correlationId) {
     }
     await appendAudit(client, aggregate(source), 'distribution.verified', { ...fields(source), signature: e.signature, instructionPath: e.instructionPath,
       amountLamports: e.workerLamports, treasuryLamports: e.treasuryLamports, slot: e.slot, evidenceHash: proof.evidenceHash }, { correlationId });
+    if (credit) await recordFundingAssessment(client,{ receiptId: credit.receiptId,payout: proof,assessment: verified.fundingAssessments[index],correlationId });
   }
 }
 

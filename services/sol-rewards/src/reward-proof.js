@@ -5,6 +5,7 @@ import { pump } from './pump-adapter.js';
 import { MAINNET_GENESIS, verifyTransactionSignatures } from './launch.js';
 import { readLockedAccounts } from './lock-proof.js';
 import { programPinKeys } from './program-pins.js';
+import { assessCollectionFunding } from './funding-proof.js';
 const require = createRequire(import.meta.url);
 const { PublicKey, VersionedTransaction, SystemProgram } = require('@solana/web3.js');
 const { NATIVE_MINT, TOKEN_PROGRAM_ID } = require('@solana/spl-token');
@@ -164,5 +165,6 @@ export async function verifyRewardTransaction({ connection, intent, policy, prog
     if (!candidate.committed) continue;
     distributions.push(await proveDistribution(candidate, { intent, policy, signature, slot: expectedSlot, messageHash, deploymentHash: locked.proof.deploymentHash, config: locked.config }));
   }
-  return { outcome: distributions.length ? 'distributed' : 'irrelevant', messageHash, distributions };
+  const fundingAssessments = await assessCollectionFunding({ tx,nodes,intent,policy,config: locked.config,distributions });
+  return { outcome: distributions.length ? 'distributed' : 'irrelevant', messageHash, distributions, fundingAssessments };
 }

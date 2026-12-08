@@ -27,8 +27,14 @@ const events = {
   'history.checkpointed': ['sourceMint', 'policyHash', 'signature', 'slot', 'revision'],
   'history.waiting': ['sourceMint', 'policyHash', 'signature', 'observationCode'],
   'allocation.credited': ['sourceMint', 'policyHash', 'receiptId', 'amountLamports', 'purpose'],
+  'funding.held': ['sourceMint', 'policyHash', 'receiptId', 'evidenceHash', 'amountLamports', 'reasonCode'],
+  'funding.qualified': ['sourceMint', 'policyHash', 'receiptId', 'evidenceHash', 'amountLamports', 'heldLamports'],
+  'allocation.qualified': ['sourceMint', 'policyHash', 'receiptId', 'amountLamports', 'purpose'],
 };
-const reasons = ['UNAUTHENTICATED', 'ADMIN_REQUIRED', 'AUTH_UNAVAILABLE', 'INTERNAL_ERROR', 'LOCK_NOT_VERIFIED', 'RESERVATION_EXPIRED', 'MINT_UNUSABLE', 'SIGNING_NOT_VERIFIED', 'SIGNING_UNAVAILABLE'];
+const reasons = ['UNAUTHENTICATED', 'ADMIN_REQUIRED', 'AUTH_UNAVAILABLE', 'INTERNAL_ERROR', 'LOCK_NOT_VERIFIED', 'RESERVATION_EXPIRED', 'MINT_UNUSABLE', 'SIGNING_NOT_VERIFIED', 'SIGNING_UNAVAILABLE',
+  'UNPROVEN_FUNDING','NO_PROVEN_CREATOR_FEES','ATOMIC_CREATOR_SWEEPS','UNSUPPORTED_COLLECTION','AMBIGUOUS_FUNDING_EVENT','INVALID_FUNDING_EVENT',
+  'INVALID_FUNDING_TRANSFER','UNSUPPORTED_FUNDING_TRANSFER','POOL_FEE_TRANSFER_REQUIRED','POOL_FEE_TRANSFER_MISMATCH','POOL_FORWARD_REQUIRED',
+  'FUNDING_BALANCES_REQUIRED','UNSAFE_FUNDING_BALANCE','FUNDING_TOTAL_MISMATCH','FUNDING_VAULT_OUTFLOW'];
 const observations = ['SUBMISSION_ATTEMPTED','SUBMISSION_ACCEPTED','SUBMISSION_UNKNOWN','WAIT_FINALITY','READ_UNAVAILABLE','EXPIRED_UNRESOLVED','CHAIN_FAILURE','LOCK_NOT_VERIFIED','PROGRAM_OR_STATE_CHANGED','RETRY_LIMIT','FINALIZED',
   'HISTORY_GAP','VERIFICATION_FAILED','HISTORY_FAILED_TRANSACTION','HISTORY_IRRELEVANT_TRANSACTION','HISTORY_DISTRIBUTION'];
 const optional = ['targetMint', 'causationId', 'actorRef', 'traceId', 'spanId'];
@@ -38,7 +44,7 @@ const validators = {
   intentHash: hashValue, messageHash: hashValue, deploymentHash: hashValue, simulationHash: hashValue, stateHash: hashValue,
   envelopeHash: hashValue, transactionHash: hashValue,
   receiptId: uuid, requestId: uuid, causationId: uuid, signature, scanId: uuid, pageHash: hashValue,
-  amountLamports: atomic, treasuryLamports: atomic, slot: atomic, itemCount: atomic, revision: atomic,
+  amountLamports: atomic, treasuryLamports: atomic, heldLamports: atomic, slot: atomic, itemCount: atomic, revision: atomic,
   attemptCount: atomic, leaseEpoch: value => atomic(value, { positive: true }),
   observationCode: value => requireValue(observations.includes(value), 'INVALID_OBSERVATION'),
   traceId: value => requireValue(typeof value === 'string' && /^(?!0{32}$)[a-f0-9]{32}$/.test(value), 'INVALID_TRACE'),
@@ -62,9 +68,11 @@ export function auditEvent(type, fields, { correlationId, occurredAt = new Date(
   uuid(correlationId);
   requireValue(typeof occurredAt === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(occurredAt) && new Date(occurredAt).toISOString() === occurredAt, 'INVALID_TIME');
   const rejected = type === 'auth.denied' || type === 'reward_lock.rejected' || type === 'mint.quarantined' || type === 'mint.signing_rejected' ||
+    (type === 'funding.held' && !['UNSUPPORTED_COLLECTION','NO_PROVEN_CREATOR_FEES','ATOMIC_CREATOR_SWEEPS','UNPROVEN_FUNDING','FUNDING_BALANCES_REQUIRED'].includes(fields.reasonCode)) ||
     (type === 'history.waiting' && ['HISTORY_GAP','VERIFICATION_FAILED'].includes(fields.observationCode)) ||
     (type === 'launch.observed' && ['EXPIRED_UNRESOLVED','CHAIN_FAILURE','LOCK_NOT_VERIFIED','PROGRAM_OR_STATE_CHANGED','RETRY_LIMIT'].includes(fields.observationCode));
   const unavailable = type === 'auth.unavailable' || type === 'request.failed' || type === 'mint.signing_unresolved' ||
+    (type === 'funding.held' && ['UNPROVEN_FUNDING','FUNDING_BALANCES_REQUIRED'].includes(fields.reasonCode)) ||
     (type === 'history.waiting' && fields.observationCode === 'READ_UNAVAILABLE') ||
     (type === 'launch.observed' && ['SUBMISSION_UNKNOWN','READ_UNAVAILABLE'].includes(fields.observationCode));
   return { schemaVersion: 1, serviceVersion, cluster: 'mainnet-beta', eventId: crypto.randomUUID(), eventType: type,
