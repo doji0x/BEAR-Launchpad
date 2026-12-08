@@ -1,10 +1,12 @@
 # SOL rewards and atomic launch locking
 
-P1/P2/P3 service core, December 6, 2026. This package is tested locally and remains disabled. It includes atomic launch preparation, a finalized lock verifier, encrypted BULL inventory, restricted signing and durable transaction delivery/reconciliation. It has no hosted gateway, managed production custody adapter, production receipt collector/verifier, or purchase/burn executor. No production database migration or chain transaction has been performed.
+P1/P2/P3 and P4 payout-observation core, December 8, 2026. This package is tested locally and remains disabled. It includes atomic launch preparation, a finalized lock verifier, encrypted BULL inventory, restricted signing and durable transaction delivery/reconciliation. It now includes unsigned fee-collection preparation and a finalized payout verifier with durable external-history indexing. It has no hosted gateway, managed production custody adapter, signed collection transport, funding-provenance qualifier, cash-reservation gate or purchase/burn executor. No production database migration or chain transaction has been performed.
 
 The approved release contract is [the implementation plan](../../docs/sol-rewards/implementation-plan.md). The [P2 verification record](../../docs/sol-rewards/p2-implementation.md) documents behavior, database privileges and remaining activation gates. On this branch, legacy new-launch/reward-edit routes return 410 and the primary launch form is paused; saved status checks remain available. Deploy these changes coherently, never as a claim that live locks already exist.
 
 The [P3 implementation and path review](../../docs/sol-rewards/p3-implementation.md) is the current custody/recovery handoff, including role provisioning, key-store boundaries, one-message-per-mint recovery and local capacity measurements.
+
+The [P4 implementation and path review](../../docs/sol-rewards/p4-implementation.md) documents payout proof, restart-safe indexing, and the remaining funding-eligibility boundary. All P4 proofs are explicitly non-spendable.
 
 ## Implemented boundaries
 
@@ -24,6 +26,9 @@ The [P3 implementation and path review](../../docs/sol-rewards/p3-implementation
 | `src/mint-inventory.js` | Atomic one-use reservations, actor quotas, policy/wallet binding, no mint recycling, explicit retirement only before signing intent. |
 | `src/mint-signer.js` | Exact approved message, real wallet signature, refreshed vacancy/program/ALT/lifetime/simulation checks, durable authorization before key access, complete signed bytes before handoff. |
 | `src/launch-delivery.js` | Broadcast disabled by default; saved bytes only, fenced leases, bounded retry, history reconciliation and proof-required finalization. |
+| `src/fee-collection.js` | Unsigned curve/pool fee sweeps, consolidation and distribution; frozen ALT/size/simulation checks; no zero-vault shortcut. |
+| `src/reward-proof.js` | Finalized transaction identity, current lock/pins, historical accounts, authenticated invocation/event scope and actual recipient transfers. |
+| `src/reward-indexer.js` | Bounded persisted pagination, exact signature checkpoints, gap detection, source isolation, revision fencing and atomic proof/credit/audit commits. |
 | `src/lib/solRewardsLaunchReview.js` (repository root) | Independent browser rebuild and RPC-loaded ALT validation. Inject the pinned SDK when integrating the future gateway; this reviewer does not sign or activate the retired UI. |
 
 The app's historical SDK imports and root dependency lock remain unchanged. The dedicated package has its own exact versions and lockfile; The future hosted gateway must use the dedicated pinned graph. Browser review is a dependency-injected module tested with that graph; the retired UI does not import a new SDK or sign launches.
@@ -32,7 +37,9 @@ The app's historical SDK imports and root dependency lock remain unchanged. The 
 
 `draftPolicy()` intentionally leaves the official mint, worker and limits unset. `validatePolicy()` reports missing fields; `registerPendingCoin()` requires complete configuration and a valid BULL public mint. Registration fixes the policy hash and starts with an unverified reward lock. It cannot enroll a coin with incomplete targets and later silently change that coin's economics.
 
-Receipt ingestion requires an injected trusted chain verifier and a previously verified lock. There is **no production receipt verifier yet**. Do not substitute the identity verifier used by synthetic tests. P2 supplies `verifyFinalizedLaunch` for the initial lock; P4 must bind receipt evidence to actual Pump execution, the sharing configuration, source mint, recipient and finalized transfers. The normal writer database role cannot set `lock_verified`.
+P4 uses `createRewardIndexer` with the real payout verifier; it accepts no caller-supplied payout amount or generic verifier callback. Do not substitute the identity verifier used by foundation tests. Migration 004 requires every new receipt to have a matching distribution proof at COMMIT. The normal writer and indexer roles cannot set `lock_verified`.
+
+A valid payout does not establish the origin of every vault lamport. P4 records `fundingProvenance: "unverified"` and `spendable: false`; the ledger allocations are held observations, not authorization to purchase. Complete vault-inflow/rent/donation qualification and eligible cash reservations before enabling spending. See the P4 record for this remaining requirement and RPC trust limits.
 
 The receipt uniqueness key is `(cluster, signature, instruction_path, source_mint, recipient)`. Paths have canonical unsigned decimal indices. Conflicting amounts/evidence under an existing identity are rejected, not overwritten. Worker income is allocated cumulatively as `floor(W*15/90)`, `floor(W*74/90)` and `floor(W/90)`. Remaining 0–2 lamports stay unallocated. A later credit can consume earlier dust; no dust is relabeled as operating income.
 
@@ -44,7 +51,7 @@ Database transaction failure rolls back the entire transition. A lost COMMIT res
 
 Financial events are durable and unsampled. An audit write failure prevents the credit and queued work from committing. Exporter delivery is separate: a failed exporter leaves its message pending, while the durable journal survives. Before activation, implement and monitor export backlog limits and independently controlled archival checkpoints; the outbox is not an operational log destination by itself.
 
-The implemented event families include authorization/request failure, policy registration, launch approval, verified/rejected reward locks, inventory/reservations, custody authorization/replay/failure, signed transaction identity, RPC submission/reconciliation, accepted/duplicate receipts and allocation credits. Purchase/burn events remain later work. Complete and wallet-partial transaction bytes live only in separate restricted recovery tables, never the notification outbox or audit exports.
+The implemented event families include authorization/request failure, policy registration, launch approval, verified/rejected reward locks, inventory/reservations, custody authorization/replay/failure, signed transaction identity, RPC submission/reconciliation, accepted/duplicate receipts and allocation credits. P4 adds distribution, page, transaction-verification, checkpoint and bounded history-wait events. Purchase/burn events remain later work. Complete and wallet-partial transaction bytes live only in separate restricted recovery tables, never the notification outbox or audit exports.
 
 `publicPumpLaunch` authorization failures and unexpected top-level errors emit only bounded operational records and return a correlation ID. They do not claim to be durable financial events. Raw exception text is omitted. Legacy creation/simulation/signing actions have been retired. Historical status updates do not enroll coins in the SOL rewards registry.
 
@@ -71,14 +78,14 @@ The dedicated GitHub workflow runs the same service suite, historical claim/trea
 ## Before infrastructure deployment
 
 1. Select the database/hosting and managed signer; provide the official public mint and worker public address, then validate the full policy. Never put private keys in configuration documents or chat.
-2. Apply `migrations/001_foundation.sql`, `002_launch_evidence.sql`, then `003_mint_custody.sql`, each once in a transaction with a migration owner. Do not rerun 001 or drop populated schemas. Migration 002 rejects preexisting verified flags without proof. Existing P2 approvals remain verifiable after 003 but cannot use custody without an inventory reservation. No migration has run in production.
-3. Provision `sol_rewards_writer`, `sol_rewards_reader`, `sol_rewards_launch_verifier`, `sol_rewards_inventory`, `sol_rewards_reserver`, `sol_rewards_mint_signer`, and `sol_rewards_launch_sender` as NOLOGIN groups with separate service identities. Apply `worker-grants.sql`, `launch-grants.sql`, and `custody-grants.sql`. Never grant migration-owner/verifier/custody access to the receipt worker or public reader. Review TLS, connection limits, database/backup encryption and recovery before connecting services.
-4. Keep the service disabled. No production connection/key is inferred from the environment. Complete the authenticated gateway, managed custody adapter and real Phantom tests before enabling any launch transport. P4 supplies verified receipt ingestion; P5 supplies reward-spending enforcement.
+2. Apply `migrations/001_foundation.sql`, `002_launch_evidence.sql`, then `003_mint_custody.sql` and `004_reward_history.sql`, each once in a transaction with a migration owner. Do not rerun 001 or drop populated schemas. Migration 002 rejects preexisting verified flags without proof. Existing P2 approvals remain verifiable after 003 but cannot use custody without an inventory reservation. No migration has run in production.
+3. Provision `sol_rewards_writer`, `sol_rewards_reader`, `sol_rewards_launch_verifier`, `sol_rewards_inventory`, `sol_rewards_reserver`, `sol_rewards_mint_signer`, `sol_rewards_launch_sender`, and `sol_rewards_receipt_indexer` as NOLOGIN groups with separate service identities. Apply `worker-grants.sql`, `launch-grants.sql`, `custody-grants.sql`, and `receipt-grants.sql`. Never grant migration-owner/verifier/custody access to the receipt worker or public reader. Review TLS, connection limits, database/backup encryption and recovery before connecting services.
+4. Keep the service disabled. No production connection/key is inferred from the environment. Complete the authenticated gateway, managed custody adapter and real Phantom tests before enabling any launch transport. P4 payout observation is implemented; funding provenance and cash reservations remain. P5 supplies reward-spending enforcement.
 5. Redeploy affected Base44 functions together when ready. This branch's source changes do not establish that the currently hosted endpoint has changed.
 
 ## Recorded check results and remaining blockers
 
-See [P3 implementation and evidence](../../docs/sol-rewards/p3-implementation.md) for current counts and commands; P2's record retains its earlier CI evidence. The historical treasury fixture still includes the required protocol fee recipients/quote ATAs, and the 1232-byte assertion remains strict.
+See [P4 implementation and evidence](../../docs/sol-rewards/p4-implementation.md) for current counts and commands; P2's record retains its earlier CI evidence. The historical treasury fixture still includes the required protocol fee recipients/quote ATAs, and the 1232-byte assertion remains strict.
 
 The root typecheck still contains historical frontend typing errors. Local passes do not establish hosted Base44 behavior, deployed-program revocation, real recipient payouts, or custody safety. These remain explicit release gates.
 

@@ -21,18 +21,24 @@ const events = {
   'reward_lock.rejected': ['sourceMint', 'policyHash', 'requestId', 'reasonCode'],
   'receipt.accepted': ['sourceMint', 'policyHash', 'receiptId', 'signature', 'instructionPath', 'amountLamports', 'slot', 'evidenceHash'],
   'receipt.duplicate': ['sourceMint', 'policyHash', 'receiptId'],
+  'distribution.verified': ['sourceMint', 'policyHash', 'signature', 'instructionPath', 'amountLamports', 'treasuryLamports', 'slot', 'evidenceHash'],
+  'history.page_saved': ['sourceMint', 'policyHash', 'scanId', 'pageHash', 'itemCount', 'revision'],
+  'history.transaction_verified': ['sourceMint', 'policyHash', 'signature', 'slot', 'observationCode'],
+  'history.checkpointed': ['sourceMint', 'policyHash', 'signature', 'slot', 'revision'],
+  'history.waiting': ['sourceMint', 'policyHash', 'signature', 'observationCode'],
   'allocation.credited': ['sourceMint', 'policyHash', 'receiptId', 'amountLamports', 'purpose'],
 };
 const reasons = ['UNAUTHENTICATED', 'ADMIN_REQUIRED', 'AUTH_UNAVAILABLE', 'INTERNAL_ERROR', 'LOCK_NOT_VERIFIED', 'RESERVATION_EXPIRED', 'MINT_UNUSABLE', 'SIGNING_NOT_VERIFIED', 'SIGNING_UNAVAILABLE'];
-const observations = ['SUBMISSION_ATTEMPTED','SUBMISSION_ACCEPTED','SUBMISSION_UNKNOWN','WAIT_FINALITY','READ_UNAVAILABLE','EXPIRED_UNRESOLVED','CHAIN_FAILURE','LOCK_NOT_VERIFIED','PROGRAM_OR_STATE_CHANGED','RETRY_LIMIT','FINALIZED'];
+const observations = ['SUBMISSION_ATTEMPTED','SUBMISSION_ACCEPTED','SUBMISSION_UNKNOWN','WAIT_FINALITY','READ_UNAVAILABLE','EXPIRED_UNRESOLVED','CHAIN_FAILURE','LOCK_NOT_VERIFIED','PROGRAM_OR_STATE_CHANGED','RETRY_LIMIT','FINALIZED',
+  'HISTORY_GAP','VERIFICATION_FAILED','HISTORY_FAILED_TRANSACTION','HISTORY_IRRELEVANT_TRANSACTION','HISTORY_DISTRIBUTION'];
 const optional = ['targetMint', 'causationId', 'actorRef', 'traceId', 'spanId'];
 const serviceVersion = 'sol-rewards-foundation/0.1.0';
 const validators = {
   sourceMint: address, targetMint: address, sharingConfig: address, policyHash: hashValue, evidenceHash: hashValue, actorRef: hashValue,
   intentHash: hashValue, messageHash: hashValue, deploymentHash: hashValue, simulationHash: hashValue, stateHash: hashValue,
   envelopeHash: hashValue, transactionHash: hashValue,
-  receiptId: uuid, requestId: uuid, causationId: uuid, signature,
-  amountLamports: atomic, slot: atomic,
+  receiptId: uuid, requestId: uuid, causationId: uuid, signature, scanId: uuid, pageHash: hashValue,
+  amountLamports: atomic, treasuryLamports: atomic, slot: atomic, itemCount: atomic, revision: atomic,
   attemptCount: atomic, leaseEpoch: value => atomic(value, { positive: true }),
   observationCode: value => requireValue(observations.includes(value), 'INVALID_OBSERVATION'),
   traceId: value => requireValue(typeof value === 'string' && /^(?!0{32}$)[a-f0-9]{32}$/.test(value), 'INVALID_TRACE'),
@@ -56,8 +62,10 @@ export function auditEvent(type, fields, { correlationId, occurredAt = new Date(
   uuid(correlationId);
   requireValue(typeof occurredAt === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(occurredAt) && new Date(occurredAt).toISOString() === occurredAt, 'INVALID_TIME');
   const rejected = type === 'auth.denied' || type === 'reward_lock.rejected' || type === 'mint.quarantined' || type === 'mint.signing_rejected' ||
+    (type === 'history.waiting' && ['HISTORY_GAP','VERIFICATION_FAILED'].includes(fields.observationCode)) ||
     (type === 'launch.observed' && ['EXPIRED_UNRESOLVED','CHAIN_FAILURE','LOCK_NOT_VERIFIED','PROGRAM_OR_STATE_CHANGED','RETRY_LIMIT'].includes(fields.observationCode));
   const unavailable = type === 'auth.unavailable' || type === 'request.failed' || type === 'mint.signing_unresolved' ||
+    (type === 'history.waiting' && fields.observationCode === 'READ_UNAVAILABLE') ||
     (type === 'launch.observed' && ['SUBMISSION_UNKNOWN','READ_UNAVAILABLE'].includes(fields.observationCode));
   return { schemaVersion: 1, serviceVersion, cluster: 'mainnet-beta', eventId: crypto.randomUUID(), eventType: type,
     severity: unavailable ? 'ERROR' : rejected ? 'WARN' : 'INFO', outcome: unavailable ? 'unavailable' : rejected ? 'denied' : 'success',
