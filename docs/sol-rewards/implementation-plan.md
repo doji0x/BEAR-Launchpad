@@ -2,7 +2,9 @@
 
 Status: P0/P1 and the P2/P3 service core are implemented. P4 now includes unsigned collection preparation, strict payout verification and durable external-history indexing; conservative same-transaction creator-sweep qualification is implemented, while complete historical attribution and eligible cash reservations remain open. The [service handoff](../../services/sol-rewards/README.md) and [P3 review](p3-implementation.md) distinguish implemented custody/recovery from remaining hosted and on-chain acceptance gates. Production deployment and financial activation remain disabled.
 
-Updated: December 8, 2026 (America/Los_Angeles).
+Updated: December 9, 2026 (America/Los_Angeles).
+
+The [December 9 SDK/readiness review](sdk-readiness-review-2026-12-09.md) is the current next-work order. It records package/documentation/runtime differences, a reproduced short-pool decoding failure, incomplete verification diagnostics, and the remaining P4–P7 gates. The review does not upgrade dependencies or enable execution.
 
 ## Decisions and scope
 
@@ -31,13 +33,15 @@ Companion specifications:
 - [BULL mint inventory and signing](vanity-mints.md)
 - [Non-activatable policy example](policy.example.json)
 
-## Current implementation status — December 8, 2026
+## Current implementation status — December 9, 2026
 
 P0 and the P1 foundation are committed. P2's atomic SOL creation/10–90 lock builder, backend/browser transaction review, pinned finalized state verifier, immutable launch approval/proof storage, and legacy-route retirement are implemented and tested locally. See [P2 implementation and evidence](p2-implementation.md).
 
 P3 adds bounded BULL generation, authenticated encrypted envelopes, one-use reservations, restricted wallet-first mint signing, durable signed transactions, fenced submission/reconciliation and expanded audit events. [P3 implementation and path review](p3-implementation.md) records the tested boundaries and conservative one-message-per-mint recovery rule. The P3 record retains its 160-test evidence; the P4 record carries the current check results. Root typecheck has historical diagnostics that remain a release blocker.
 
 P2/P3 release gates remain open: no deployed-program second-update rejection, real recipient payout, managed production custody, hosted gateway, real Phantom integration or production lock evidence is claimed. Launches remain paused. Worker and official public mint inputs are still unset. [P4 payout observation and history recovery](p4-implementation.md) are now implemented. [Conservative sweep funding certificates](p4-funding-controls.md) now produce a separate qualified ledger. All projections remain explicitly non-spendable while complete historical attribution, shared cash reservations and live acceptance remain open. P5 purchase/burn execution remains unimplemented.
+
+The December 9 review reran all 153 service tests successfully. Before extending P4, resolve SDK/runtime layout coverage, use a reviewed version-aware pool reader, retain bounded verification causes and make historical audit validation independent of the current service-version string. Then complete historical provenance/reassessment, shared cash/operating reservations, signed collection and both purchase/burn paths. The new [evidence record](sdk-review-2026-12-09.evidence.json) separates offline probes from read-only finalized Global snapshots; no production lock, payout or burn is inferred from those reads.
 
 ## Starting point and prior work
 
@@ -84,7 +88,7 @@ P1 includes logging before money moves. Public launch availability waits for the
 
 Use integer atomic amounts throughout. JavaScript uses `BigInt` or validated decimal strings; SQL uses an exact integer/numeric representation that cannot overflow supported totals. Do not use floating point for lamports, token amounts or share calculations.
 
-For a source mint, let `W` be cumulative finalized SOL credited to the worker by verified fee distributions:
+For a source mint, let `W` be cumulative qualified creator-fee SOL received by the worker. The same calculation is retained separately for observed payouts, but observed allocations are held information and never authorize spending. Qualified allocations also require the later cash-reservation and execution gates:
 
 ```text
 official_entitlement = floor(W * 15 / 90)
@@ -172,4 +176,4 @@ The plan's JSON allocation totals, disabled activation, unset official/worker ad
 - [Base44 entity uniqueness/concurrency](https://docs.base44.com/developers/backend/resources/entities/entity-schemas)
 - [PostgreSQL locking](https://www.postgresql.org/docs/current/explicit-locking.html) and [constraints](https://www.postgresql.org/docs/current/ddl-constraints.html)
 
-Documentation was reviewed December 2, 2026. Pin the deployed SDK/IDL and revalidate chain behavior during implementation; documentation is not live deployment evidence.
+The initial documentation review was December 2, 2026; the [December 9 review](sdk-readiness-review-2026-12-09.md) adds current source/version comparisons and bounded read-only chain observations. Pin the approved SDK/IDL/runtime combination and revalidate chain behavior during implementation; documentation is not live transaction-execution evidence.

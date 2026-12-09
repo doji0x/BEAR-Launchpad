@@ -32,7 +32,9 @@ The [P4 implementation and path review](../../docs/sol-rewards/p4-implementation
 | `src/reward-indexer.js` | Bounded persisted pagination, exact signature checkpoints, gap detection, source isolation, revision fencing and atomic proof/credit/audit commits. |
 | `src/lib/solRewardsLaunchReview.js` (repository root) | Independent browser rebuild and RPC-loaded ALT validation. Inject the pinned SDK when integrating the future gateway; this reviewer does not sign or activate the retired UI. |
 
-The app's historical SDK imports and root dependency lock remain unchanged. The dedicated package has its own exact versions and lockfile; The future hosted gateway must use the dedicated pinned graph. Browser review is a dependency-injected module tested with that graph; the retired UI does not import a new SDK or sign launches.
+The app's historical SDK imports and root dependency lock remain unchanged. The dedicated package has its own exact versions and lockfile; the future hosted gateway must use the dedicated pinned graph. Browser review is a dependency-injected module tested with that graph; the retired UI does not import a new SDK or sign launches.
+
+The [December 9 SDK/readiness review](../../docs/sol-rewards/sdk-readiness-review-2026-12-09.md) is the current next-work guide. It compares the pinned packages with Pump 4.3.1 / PumpSwap 2.2.0 and the current public IDLs, records nonzero creation-slot tax in finalized Global snapshots, and reproduces a supported short pool rejected by the raw decoder. Version-aware readers, bounded verification diagnostics, complete historical attribution and cash reservations remain prerequisites for the executor. Dependencies and runtime behavior are unchanged by that review.
 
 ## Accounting and trust boundaries
 

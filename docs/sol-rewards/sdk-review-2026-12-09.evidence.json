@@ -1,0 +1,171 @@
+{
+  "reviewedAt": "2026-12-09",
+  "scope": "SDK probes use synthetic fixtures. A separate read-only mainnet Global snapshot is included; no on-chain execution.",
+  "instructionParity": [
+    {
+      "method": "createV2Instruction",
+      "equal": true,
+      "accountCount": 16,
+      "dataBytes": 110,
+      "sha256": "1b2b2ad10d25ead5ea0623f7e3ec05a44500d582f67a8e992d8c0be5b85b6783"
+    },
+    {
+      "method": "createFeeSharingConfig",
+      "equal": true,
+      "accountCount": 13,
+      "dataBytes": 8,
+      "sha256": "520ceada1ab2fcb7b9da6a1a0d96e74da17eb848ee45a60174d97f85e5349cd8"
+    },
+    {
+      "method": "updateFeeSharesV2",
+      "equal": true,
+      "accountCount": 20,
+      "dataBytes": 80,
+      "sha256": "73e7726377a06279b0fe39a0f494f2be5a9256aaef02f03a3456e19874621761"
+    },
+    {
+      "method": "getBuyV2InstructionRaw",
+      "equal": true,
+      "accountCount": 27,
+      "dataBytes": 25,
+      "sha256": "45dc17f5621b5e4c673e5c92c88b04d7e8fb541a4c81887e5e3e1671e5834ef5"
+    },
+    {
+      "method": "sweepCreatorFeeInstruction",
+      "equal": true,
+      "accountCount": 13,
+      "dataBytes": 8,
+      "sha256": "92d74033b8bcb623dfd92d38592a5c10502e5b105f845e46a84ae92b2af05c0b"
+    },
+    {
+      "method": "sweepPoolCreatorFeeInstruction",
+      "equal": true,
+      "accountCount": 12,
+      "dataBytes": 8,
+      "sha256": "3c2e9d54efed021f10dd6c2bb2b17aaa3749c9e91ef343e0939cfad8d2ae9c8a"
+    },
+    {
+      "method": "transferCreatorFeesToPumpV2",
+      "equal": true,
+      "accountCount": 12,
+      "dataBytes": 8,
+      "sha256": "41652e6ecf927bce34d55d0760e857cce5220ff77a43564faff1e294a126b531"
+    },
+    {
+      "method": "distributeCreatorFees",
+      "equal": true,
+      "accountCount": 9,
+      "dataBytes": 8,
+      "sha256": "888737571bc677e8cd67a676d002569e48f28230f841cb855107f3ab020d1d30"
+    },
+    {
+      "method": "distributeCreatorFeesV2",
+      "equal": true,
+      "accountCount": 14,
+      "dataBytes": 9,
+      "sha256": "2024097a952bba5986576db614bcb536cd2ad426ac490642537bb4b513e4fb20"
+    }
+  ],
+  "decoderProbe": [
+    {
+      "version": "4.1.0",
+      "globalBytes": 1104,
+      "curveBytes": 206,
+      "decodedBlock0TaxBps": null,
+      "decodedMinimumCreatorFee": null,
+      "decodedCreatedAtSlot": null,
+      "decodedTaxExemptCreator": null,
+      "currentTradeEvent": {
+        "accepted": true,
+        "creatorFee": "77",
+        "quoteTransferFee": null,
+        "block0Fee": null
+      }
+    },
+    {
+      "version": "4.3.1",
+      "globalBytes": 1104,
+      "curveBytes": 206,
+      "decodedBlock0TaxBps": null,
+      "decodedMinimumCreatorFee": null,
+      "decodedCreatedAtSlot": null,
+      "decodedTaxExemptCreator": null,
+      "currentTradeEvent": {
+        "accepted": true,
+        "creatorFee": "77",
+        "quoteTransferFee": "27",
+        "block0Fee": null
+      }
+    }
+  ],
+  "poolLayoutProbe": {
+    "fullBytes": 287,
+    "shortBytes": 261,
+    "sdkPaddedDecoderAccepted": true,
+    "paddedCreatorFees": "0",
+    "branch": {
+      "accepted": false,
+      "errorName": "RangeError",
+      "error": "The value of \"offset\" is out of range. It must be >= 0 and <= 252. Received 261"
+    }
+  },
+  "mainnetGlobal": {
+    "commitment": "finalized",
+    "slot": 479573818,
+    "owner": "6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P",
+    "bytes": 1104,
+    "dataSha256": "bc556ef56844abf3580516e9b7f24b291ce4041328a9f2b7c6eea87f934a7e5b",
+    "block0TaxBps": "100",
+    "minConfigurableCreatorFeeBps": "30",
+    "feeRecipients": [
+      "2aSWZ3QXsNLVVBr1UB1HxSw7sqMRR2pv2qa5ohsTi5Gp",
+      "3Mqk6qHEj7r3TFNFYjCP85a5venbp2mefYQTSKVVchBC",
+      "A3cm36KqisUXVTSRCK6VQ7kvXLene4gsbQedhcd5MujQ",
+      "BWNNnhN6id5j71h5wfkzmXjnV2fgF9zA61FqGJJjnakw",
+      "DrcDxWxLi3i7Yd7cTyCyd44DE7pwS9BvFxSsPx1c7XTv",
+      "EAN7utdjyxhKVaqA69DRyxW5ffBhnidRZfifmfhwUgPm",
+      "Eh7hTLi6iMbT55jAEYVgtN5QaSb6z9Ytzwxs2LGG5qg4",
+      "Fso3Ggq2Um1pQT6Uzq8wDicgRh62vANYZUT8uqJd2fXh"
+    ],
+    "genesisHash": "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d",
+    "rpcEndpoint": "https://api.mainnet-beta.solana.com",
+    "account": "4wTV1YmiEkRvAtNtsSGPtUrqRYQMe5SKy2uB4Jjaxnjf",
+    "dataBase64": "p+joschscn8B07uMqzQc4FKEV/LDgX0yeEQZY9zVX+1YuiTJmd2sAqoXbLKEtbxQlcw0MBaT4s9o4iJLQYxjnEXIpoVYaFoIbQAQ2EfjzwMAAKwj/AYAAAAAeMX7UdECAACAxqR+jQMAXwAAAAAAAAAf6nQ58860xO9Lucx77kChpiYXG2hBX+3tQLeolW+E5wHB4eQAAAAAAAUAAAAAAAAAIw4aouGuFB2Av47Cwk0D30dAGkzxbqmEZAaYWaxLEaeGZMbtYvZf2F4BetBUI28u9ir0UbbwFd99FuEtSuRvi5wa4dtrsLhoxk+f41ywP8aDEbkpcMyMosUfIHDcBgSgvwGHrSds7/DZL9txKbAI5xTr12i65ZDD7TenD6QqzTHDjgluyPYe9YhbOGld1hJ8Guy253GjqLxBjGkARDXNvMtuvDsOAP8lUxGShjOeVF/4+pBX5WcFa9Vt3CSC5GnJ3Qa2zAnAV8LPW4qda5xQ5VytaIxn5wcWiSRT22AAj1Qf6nQ58860xO9Lucx77kChpiYXG2hBX+3tQLeolW+E5wchXZlAeTaU4RYGbORZuBj9+bugx7QbeD+joSDKQZUyAaKLX9JqtHmmqcxsv2sLI+thiFo3HgEgrKkTvu89E4p46JMUH7GOnxV02BDheOGeMGBOMXWqLkoy38hgByfRBwkBNYRTYlYJT5EoGRJ++k5Ea0MzcheT0Th2+arb89x9C19udQGCIPlCZ3ADI3tNa0U3WbSlxpC1nDXZuxh6CQy9KjOYep67E2eZq1mSWxPl3Iswgd8AXbQnwUePpG/4w0egdOlUPz43otBGInrdy06cd0xEJYxD7fJKqKrh8AIUZlvaTDjNbbdDj1m0CLuew7TKnorR8fJGU8SZtXlsINv5sy3dnuo/ObNyEVxxhHwYRc+lNsaFB04DDkTQId4++eNcTLeA8I7i/uhL7ERqV3gl2mjUOfqKXaOwxc/1D2P0VGsBQ55lEMA9ZfrZMeidBL4Ltw1Rlx9RxBX7NEwH20GfISICI1UWqRcTTGdYjEk4IK4VXulmZVd6wbcY2kfdzyoFDuan4iBou4hkCqV/kJMIxh/vcRoBY/WnVcBwvIYNH2NnIHzs2lvMbLHq8PFtaEBFZrGNVtJIGssxcDJlbpBVHHhElkH4SVjcc6dqhdh1b1XALNrKiboZMnkMNoqxV+ktc8VLlrXJMZQeRupL4uDjESd0T8a3TPtFXv6vi9VxeSztRPwfePlKM9CQnF5rX7AhVwrY262N6P2z0g7RzZnrjk6HcBV+6+tnimVduZs39rEybHZX25DPuKh6vvjHtvLIaYgTAAAAAAAAALnS/wAAAADG+nrzvtutOj1l82qryXQxsbvkwtL24OR8pgIDRS9dYQFkAAAAAAAAAPbjY/aFP8BoR4dSDPaZvZ0/rDjsLVijekDffE1+UZWPAQUeAAAAAAAAAGQAAAAAAAAA",
+    "repeatSnapshot": {
+      "slot": 479574322,
+      "dataSha256": "bc556ef56844abf3580516e9b7f24b291ce4041328a9f2b7c6eea87f934a7e5b",
+      "block0TaxBpsAtDocumentedOffset": "100"
+    }
+  },
+  "codeCommit": "65cbcab7d16f93b26c396ce737bd80b1f2075354",
+  "documentationCommit": "e244b35ba70864c029411e81ed1bbd4dee4d2926",
+  "documentationBlobs": {
+    "pump.json": "62c20458667fe0f1e86bebb683ecb39984dd60b0",
+    "pump_amm.json": "d907b16a91f035aeb3c3182bfa0972a91bf23a86",
+    "pump_fees.json": "a06cfeca8aed4d984091c023ec4d5ef3fa0bdda7"
+  },
+  "downloadedPackages": [
+    {
+      "name": "@pump-fun/pump-sdk",
+      "version": "4.3.1",
+      "integrity": "sha512-C39JUoafBMTwv9sKOGxJFakFypsH/C8VJs54xde1Rl1C9Z10i+XMdAJrYMk3CKPUd41RUMu/pM834GUMuOewVA==",
+      "shasum": "df5b1de557bb67b286a8da545ad296e1cf4d79c0",
+      "archiveSha256": "c8ff4e850651c81e9f488bfc6dffb4513a041bb4bca0819879dc19d9a72a4641"
+    },
+    {
+      "name": "@pump-fun/pump-swap-sdk",
+      "version": "2.2.0",
+      "integrity": "sha512-YGHDcLexyL6/N8lDcLMmFBX6o5l7X0Nxqf2kzjRJ96plLatFZ9LXNJZErdl9yySe3dpKpO+/nzQHL4dHtL7nmQ==",
+      "shasum": "64b3e05b1ea564d4e9789277cc514c48fac92941",
+      "archiveSha256": "b3afc4bcb1cca18c4460c3f41c08be8022bf44b4d6f7de22fac28b7c3edf2a57"
+    }
+  ],
+  "validation": {
+    "serviceTestsPassed": 153,
+    "serviceTestsFailed": 0,
+    "livePayoutTested": false,
+    "liveLockRevocationTested": false,
+    "liveBurnTested": false,
+    "financialTransactionsSubmitted": false
+  }
+}

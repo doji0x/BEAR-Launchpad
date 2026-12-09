@@ -28,6 +28,8 @@ Use `PUMP_SDK.createFeeSharingConfig` and `PUMP_SDK.updateFeeSharesV2`; do not a
 
 The IDL also exposes protocol-level admin/CTO operations, and the programs have their own deployment/upgrade authority model. `admin_revoked` is a precise application-admin property, not proof that no protocol authority or upgrade can ever change behavior. Public copy should say: **creator-fee recipients fixed; sharing-config admin revoked**, accompanied by the verified config and transaction.
 
+The [December 9 SDK review](sdk-readiness-review-2026-12-09.md) confirms the SDK documents a protocol-authorized CTO path that can rewrite a sharing config or terminate it for holder rewards. This is a specific remaining protocol trust boundary. The worker's address/custody must be recoverable before locking; ordinary app-admin key rotation cannot replace a revoked configuration's recipient.
+
 ## Atomic launch sequence
 
 1. Authenticate the app admin and bind the launch wallet/intent.
