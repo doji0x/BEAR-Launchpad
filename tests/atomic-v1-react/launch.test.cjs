@@ -1,4 +1,6 @@
-// Real React 18 provider, page, form, hook, signing and recovery modules.
+// Historical React 18 provider, form, hook, signing and recovery modules.
+// This test-only composition is deliberately not a public route: new launches
+// are retired. current-launch.test.cjs exercises the current App and pause gate.
 // Network, provider, mint storage and presentational children are test doubles.
 // No runtime network calls or real wallet/fund access are permitted.
 const test = require('node:test');
@@ -118,8 +120,13 @@ async function harness(options = {}) {
     return mod.exports;
   }
   const Provider = load('src/contexts/AtomicV1WalletContext.jsx').default;
-  const Page = load('src/pages/PublicAtomicV1Launch.jsx').default;
-  await act(async () => { renderer = Renderer.create(React.createElement(Provider, null, React.createElement(Page))); });
+  const useLaunch = load('src/hooks/usePublicAtomicV1Launch.js').default;
+  const Form = load('src/components/atomic/AtomicV1Form.jsx').default;
+  function HistoricalLaunchHarness() {
+    current = useLaunch();
+    return React.createElement(Form, { state: current, allowFirstBuy: true, allowUnestimatedSubmit: true });
+  }
+  await act(async () => { renderer = Renderer.create(React.createElement(Provider, null, React.createElement(HistoricalLaunchHarness))); });
   const fill = async () => {
     await act(async () => {
       current.setInput({ name: f.intent.name, symbol: f.intent.symbol, description: 'Entered before wallet connection', firstBuyAmount: '' });
@@ -150,7 +157,7 @@ async function harness(options = {}) {
   };
 }
 
-test('actual Launch connects, awaits session, requests a full V1 signature and submits once', async () => {
+test('historical hook connects, awaits session, requests a full V1 signature and submits once', async () => {
   const h = await harness();
   try {
     await h.fill(); assert.equal(h.state().wallet.address, ''); assert.equal(h.state().session, null);

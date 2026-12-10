@@ -1,10 +1,10 @@
 name: Atomic V1 native signing checks
 on:
   pull_request:
-    paths: ['src/**', 'base44/**', 'tests/atomic-v1/**', 'tests/atomic-v1-ui/**', 'tests/atomic-v1-react/**', 'package*.json', '.github/workflows/atomic-v1-checks.yml']
+    paths: ['src/**', 'base44/**', 'tests/atomic-v1/**', 'tests/atomic-v1-ui/**', 'tests/atomic-v1-react/**', 'tests/frontend/**', 'package*.json', 'jsconfig.json', '.github/workflows/atomic-v1-checks.yml']
   push:
     branches: [main]
-    paths: ['src/**', 'base44/**', 'tests/atomic-v1/**', 'tests/atomic-v1-ui/**', 'tests/atomic-v1-react/**', '.github/workflows/atomic-v1-checks.yml']
+    paths: ['src/**', 'base44/**', 'tests/atomic-v1/**', 'tests/atomic-v1-ui/**', 'tests/atomic-v1-react/**', 'tests/frontend/**', 'package*.json', 'jsconfig.json', '.github/workflows/atomic-v1-checks.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Exercise the real React page, provider and hook in isolation
+      - name: Exercise current routes and historical wallet hooks in isolation
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/atomic-v1-react"
@@ -61,14 +61,8 @@ jobs:
           deno test --node-modules-dir=auto --no-check --allow-read --allow-env tests/atomic-v1/sdk.test.ts
   application:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        revision: [base, head]
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ matrix.revision == 'base' && (github.event.pull_request.base.sha || github.event.before || github.event.repository.default_branch) || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -78,9 +72,8 @@ jobs:
       - run: npm run build
       - if: always()
         run: npm run lint
-      - name: Public and admin submit-button regression tests
-        if: matrix.revision == 'head'
-        run: node --test tests/atomic-v1-ui/*.test.cjs
+      - name: Current routes, historical wallet flows and type contracts
+        run: npm run test:frontend
       - name: Typecheck with retained diagnostics
         if: always()
         shell: bash
@@ -90,6 +83,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: atomic-v1-typecheck-${{ matrix.revision }}
+          name: atomic-v1-typecheck-head
           path: typecheck.txt
           retention-days: 7

@@ -6,8 +6,8 @@ import { base44 } from '@/api/base44Client';
 import MintRecordCard from '@/components/admin/MintRecordCard';
 
 export default function AdminMints() {
-  const [user, setUser] = useState();
-  const [records, setRecords] = useState();
+  const [user, setUser] = useState(/** @type {import('@base44/sdk').User | undefined} */ (undefined));
+  const [records, setRecords] = useState(/** @type {Awaited<ReturnType<typeof base44.entities.MintRecord.list>> | undefined} */ (undefined));
   useEffect(() => {
     let active = true;
     const load = () => base44.entities.MintRecord.list('-created_date', 100).then(items => { if (active) setRecords(items); });

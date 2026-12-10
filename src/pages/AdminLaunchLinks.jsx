@@ -12,7 +12,7 @@ import useLaunchLinks from '@/hooks/useLaunchLinks';
 const sourceLabels = { public: 'Public launch', admin: 'Admin launch', atomic_v1: 'Atomic V1 launch' };
 
 export default function AdminLaunchLinks() {
-  const [user, setUser] = useState();
+  const [user, setUser] = useState(/** @type {Partial<import('@base44/sdk').User> | undefined} */ (undefined));
   const [coinMint, setCoinMint] = useState('');
   const [found, setFound] = useState(null);
   const state = useLaunchLinks();

@@ -5,7 +5,7 @@ import { base44 } from '@/api/base44Client';
 import { Link } from 'react-router-dom';
 import { Progress } from '@/components/ui/progress';
 
-export default function AgentProgress({ refreshKey = 0, recordId, admin = false }) {
+export default function AgentProgress({ refreshKey = 0, recordId = null, admin = false }) {
   const { data: record, isPending, isError } = useQuery({
     queryKey: ['agentProgress', refreshKey, recordId, admin],
     queryFn: async () => {

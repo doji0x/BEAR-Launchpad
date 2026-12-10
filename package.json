@@ -9,7 +9,8 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p ./jsconfig.json",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:frontend": "node --test tests/atomic-v1-ui/*.test.cjs tests/atomic-v1-react/*.test.cjs && tsc -p tests/frontend/jsconfig.json"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.64",

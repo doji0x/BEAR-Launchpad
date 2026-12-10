@@ -76,6 +76,8 @@ npm ci --ignore-scripts --no-audit --no-fund
 npm --prefix services/sol-rewards ci --ignore-scripts --no-audit --no-fund
 npm --prefix services/sol-rewards test
 npm run lint
+npm run typecheck
+npm run test:frontend
 npm run build
 ```
 
@@ -97,6 +99,6 @@ The dedicated GitHub workflow runs the same service suite, historical claim/trea
 
 See [P5 execution evidence](../../docs/sol-rewards/p5-implementation.md) for current counts; P2's record retains its earlier CI evidence. The historical treasury fixture still includes the required protocol fee recipients/quote ATAs, and the 1232-byte assertion remains strict.
 
-The root typecheck still contains historical frontend typing errors. Local passes do not establish hosted Base44 behavior, deployed-program revocation, real recipient payouts, or custody safety. These remain explicit release gates.
+The [frontend check repair](../../docs/sol-rewards/frontend-checks.md) resolves the historical typing and obsolete React-test failures. Local passes do not establish hosted Base44 behavior, deployed-program revocation, real recipient payouts, or custody safety. These remain explicit release gates.
 
 Sources: [Base44 backend/shared-code deployment](https://docs.base44.com/developers/backend/resources/backend-functions/overview), [node-postgres transactions](https://node-postgres.com/features/transactions), [PostgreSQL isolation](https://www.postgresql.org/docs/current/transaction-iso.html), and the Pump/Solana references in the release plan.

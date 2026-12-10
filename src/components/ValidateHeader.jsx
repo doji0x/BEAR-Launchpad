@@ -5,6 +5,7 @@ import BrandIdentity from '@/components/BrandIdentity';
 import MobileMenuSheet from '@/components/nav/MobileMenuSheet';
 import { useAuth } from '@/lib/AuthContext';
 
+/** @param {{ onLearn?: React.MouseEventHandler<HTMLButtonElement> }} props */
 export default function ValidateHeader({ onLearn }) {
   const { user, isAuthenticated } = useAuth();
   return <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-xl">

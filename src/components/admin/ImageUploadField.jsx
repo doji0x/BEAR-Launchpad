@@ -12,7 +12,7 @@ const matchesType = (bytes, type) => {
   return false;
 };
 
-export default function ImageUploadField({ disabled, onFileChange, restoredFile }) {
+export default function ImageUploadField({ disabled, onFileChange, restoredFile = null }) {
   const [preview, setPreview] = useState('');
   const [fileInfo, setFileInfo] = useState(null);
   const [error, setError] = useState('');

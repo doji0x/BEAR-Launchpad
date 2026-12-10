@@ -36,6 +36,7 @@ export function MfaScreen({ children }) {
 
 // An icon, a title and a description, then the step's controls. A title that waits for the app's
 // name is null until it loads, so the right text appears once instead of replacing a placeholder.
+/** @param {{ title: React.ReactNode, description?: React.ReactNode }} props */
 export function MfaHeader({ title, description }) {
   return (
     <div className="flex flex-col items-center text-center mb-6">
@@ -68,6 +69,7 @@ export function CodeField({ id, label = "Enter the 6-digit code", value, onChang
 }
 
 // "Didn't receive a code? Resend", counting down while a resend isn't allowed yet.
+/** @param {{ cooldown: number, disabled?: boolean, onResend: () => void, error?: string }} props */
 export function ResendLine({ cooldown, disabled, onResend, error }) {
   return (
     <div className="space-y-1 text-center">
@@ -235,6 +237,7 @@ export function RememberDevice({ checked, onChange }) {
 }
 
 // Seconds left before another text message can be sent.
+/** @returns {[number, React.Dispatch<React.SetStateAction<number>>]} */
 export function useCooldown() {
   const [left, setLeft] = useState(0);
   useEffect(() => {

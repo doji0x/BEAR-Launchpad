@@ -15,7 +15,7 @@ import AgentFartRequest from '@/components/admin/AgentFartRequest';
 export default function AdminMint() {
   const urlParams = new URLSearchParams(window.location.search);
   const selectedMint = urlParams.get('mint') || '';
-  const [user, setUser] = useState();
+  const [user, setUser] = useState(/** @type {import('@base44/sdk').User | undefined} */ (undefined));
   const mint = useInscribedMint(user?.role === 'admin' ? user.id : null, selectedMint);
   useEffect(() => { base44.auth.me().then(setUser); }, []);
   if (!user) return <div className="validate-surface flex min-h-screen items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-4 border-border border-t-primary" /></div>;
