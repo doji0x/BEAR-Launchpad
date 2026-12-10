@@ -1,5 +1,7 @@
 # SDK and remaining-work review
 
+Implementation follow-up: the [account-reader, audit and held-reward recovery changes](p4-reassessment-and-compatibility.md) now address the corresponding findings below. This review remains the dated evidence record; full historical provenance, deployment transitions, reservations and execution remain open.
+
 December 9, 2026, America/Los_Angeles. Reviewed code: [`65cbcab7`](https://github.com/doji0x/BEAR-Launchpad/commit/65cbcab7d16f93b26c396ce737bd80b1f2075354), branch `feat/sol-rewards-locking-observability`, [PR #18](https://github.com/doji0x/BEAR-Launchpad/pull/18). This is a review and build-order update, not a dependency upgrade or financial activation.
 
 The architecture still fits the confirmed policy: SOL pairs; exactly 10% treasury / 90% worker recipients; gross rewards allocated 10/15/74/1; both token purchases burned; exact BULL mint suffix. The next work should finish compatibility, fee attribution and shared cash reservations before adding spending. P1–P3 service components and part of P4 exist; the deployed product and end-to-end financial engine are not complete.

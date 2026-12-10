@@ -1,10 +1,10 @@
 # The Bull Pad — SOL rewards implementation plan
 
-Status: P0/P1 and the P2/P3 service core are implemented. P4 now includes unsigned collection preparation, strict payout verification and durable external-history indexing; conservative same-transaction creator-sweep qualification is implemented, while complete historical attribution and eligible cash reservations remain open. The [service handoff](../../services/sol-rewards/README.md) and [P3 review](p3-implementation.md) distinguish implemented custody/recovery from remaining hosted and on-chain acceptance gates. Production deployment and financial activation remain disabled.
+Status: P0/P1 and the P2/P3 service core are implemented. P4 now includes unsigned collection preparation, strict payout verification and durable external-history indexing; conservative same-transaction creator-sweep qualification and durable held-receipt reassessment are implemented, while complete historical attribution and eligible cash reservations remain open. The [service handoff](../../services/sol-rewards/README.md) and [P3 review](p3-implementation.md) distinguish implemented custody/recovery from remaining hosted and on-chain acceptance gates. Production deployment and financial activation remain disabled.
 
 Updated: December 9, 2026 (America/Los_Angeles).
 
-The [December 9 SDK/readiness review](sdk-readiness-review-2026-12-09.md) is the current next-work order. It records package/documentation/runtime differences, a reproduced short-pool decoding failure, incomplete verification diagnostics, and the remaining P4–P7 gates. The review does not upgrade dependencies or enable execution.
+The [December 9 SDK/readiness review](sdk-readiness-review-2026-12-09.md) identified the next-work order. The [compatibility and reassessment follow-up](p4-reassessment-and-compatibility.md) implements the account-reader, diagnostic/versioning and held-receipt recovery fixes. It records package/documentation/runtime differences, a reproduced short-pool decoding failure, incomplete verification diagnostics, and the remaining P4–P7 gates. The review does not upgrade dependencies or enable execution.
 
 ## Decisions and scope
 
@@ -41,7 +41,7 @@ P3 adds bounded BULL generation, authenticated encrypted envelopes, one-use rese
 
 P2/P3 release gates remain open: no deployed-program second-update rejection, real recipient payout, managed production custody, hosted gateway, real Phantom integration or production lock evidence is claimed. Launches remain paused. Worker and official public mint inputs are still unset. [P4 payout observation and history recovery](p4-implementation.md) are now implemented. [Conservative sweep funding certificates](p4-funding-controls.md) now produce a separate qualified ledger. All projections remain explicitly non-spendable while complete historical attribution, shared cash reservations and live acceptance remain open. P5 purchase/burn execution remains unimplemented.
 
-The December 9 review reran all 153 service tests successfully. Before extending P4, resolve SDK/runtime layout coverage, use a reviewed version-aware pool reader, retain bounded verification causes and make historical audit validation independent of the current service-version string. Then complete historical provenance/reassessment, shared cash/operating reservations, signed collection and both purchase/burn paths. The new [evidence record](sdk-review-2026-12-09.evidence.json) separates offline probes from read-only finalized Global snapshots; no production lock, payout or burn is inferred from those reads.
+The latest implementation passes 173 service tests, 65 historical claim/cycle tests and 7 treasury SDK tests, plus lint and frontend build. Reviewed account readers now handle supported shorter pools and current tax fields; startup verifies the SDK/IDL/lock manifest. Audit verification preserves schema v1 while schema v2 adds bounded causes. The new reassessment queue rechecks held receipts without resetting history, fences stale workers and preserves positive certificates. Complete historical provenance/deployment transitions, shared cash/operating reservations, signed collection and both purchase/burn paths remain next. See the [current handoff](p4-reassessment-and-compatibility.md) for limits and database migration 006.
 
 ## Starting point and prior work
 

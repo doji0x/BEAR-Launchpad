@@ -1,4 +1,4 @@
-import { auditEvent, chainEvent } from '../../../base44/shared/solRewards/audit.js';
+import { auditEvent, chainEvent, validateAuditEvent } from '../../../base44/shared/solRewards/audit.js';
 import { canonicalJson, hashValue, requireValue, sha256 } from '../../../base44/shared/solRewards/primitives.js';
 
 export async function enqueue(client, eventId, topic) {
@@ -29,10 +29,9 @@ export async function verifyAuditPage(rows, { sequence = '0', eventHash = '0'.re
     requireValue(row.aggregate_id === envelope.aggregateId, 'AUDIT_AGGREGATE_MISMATCH');
     requireValue(envelope.aggregateSequence === expected && envelope.previousHash === eventHash, 'AUDIT_SEQUENCE_MISMATCH');
     requireValue(row.event_id === envelope.eventId && String(row.sequence) === expected, 'AUDIT_SEQUENCE_MISMATCH');
-    const { aggregateId: _aggregate, aggregateSequence: _sequence, previousHash: _previous, persistedAt, schemaVersion, eventId: _id, eventType, correlationId, occurredAt, serviceVersion, cluster, severity, outcome, ...fields } = envelope;
-    requireValue(schemaVersion === 1 && typeof persistedAt === 'string', 'INVALID_EVENT');
-    const checked = auditEvent(eventType, fields, { correlationId, occurredAt });
-    requireValue(serviceVersion === checked.serviceVersion && cluster === checked.cluster && severity === checked.severity && outcome === checked.outcome, 'INVALID_EVENT');
+    const { aggregateId: _aggregate, aggregateSequence: _sequence, previousHash: _previous, persistedAt, ...event } = envelope;
+    requireValue(typeof persistedAt === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(persistedAt) && new Date(persistedAt).toISOString() === persistedAt, 'INVALID_EVENT');
+    validateAuditEvent(event);
     requireValue(await sha256(canonicalJson(envelope)) === row.event_hash, 'AUDIT_HASH_MISMATCH');
     sequence = expected; eventHash = row.event_hash;
   }

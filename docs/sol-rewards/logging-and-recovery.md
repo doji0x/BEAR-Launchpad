@@ -1,6 +1,6 @@
 # Logging, audit evidence and recovery
 
-Status: required design for the SOL reward engine. Logging is a P1 dependency, not a post-launch feature.
+Status: implementation contract for the SOL reward engine. The durable journal/outbox, frozen v1 validation, schema v2 diagnostics and held-receipt recovery events are implemented; see the [current handoff](p4-reassessment-and-compatibility.md). External exporters, independent checkpoints, operational alerts and restore drills remain open. Event families below also include planned purchase/burn and cash controls; their presence in this design does not mean those transitions are implemented.
 
 ## Three separate data products
 

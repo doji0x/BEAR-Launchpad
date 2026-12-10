@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { canonicalJson, hashValue, requireValue, sha256, signature as validSignature } from '../../../base44/shared/solRewards/primitives.js';
 import { validateLaunchIntent } from '../../../base44/shared/solRewards/launchIntent.js';
 import { pump } from './pump-adapter.js';
+import { decodeCurveAccount, decodePoolAccount } from './protocol-layouts.js';
 import { assertProgramSnapshot, assertSnapshot, bytesHash, programPinKeys } from './program-pins.js';
 import { MAINNET_GENESIS, validateLaunchTransaction, verifyTransactionSignatures } from './launch.js';
 const require = createRequire(import.meta.url), web3 = require('@solana/web3.js'), spl = require('@solana/spl-token');
@@ -32,9 +33,9 @@ export async function readLockedAccounts(connection, { intent, policy, minimumSl
   const accounts = response.value.slice(0, 4);
   const [mintInfo, configInfo, curveInfo, poolInfo] = accounts;
   requireValue(mintInfo?.owner.equals(spl.TOKEN_2022_PROGRAM_ID) && !mintInfo.executable && configInfo?.owner.equals(pump.PUMP_FEE_PROGRAM_ID) && !configInfo.executable && curveInfo?.owner.equals(pump.PUMP_PROGRAM_ID) && !curveInfo.executable && (!poolInfo || poolInfo.owner.equals(pump.PUMP_AMM_PROGRAM_ID) && !poolInfo.executable), 'LOCK_ACCOUNT_OWNER_MISMATCH');
-  const config = pump.PUMP_SDK.decodeSharingConfig(configInfo), curve = pump.PUMP_SDK.decodeBondingCurve(curveInfo);
+  const config = pump.PUMP_SDK.decodeSharingConfig(configInfo), curve = decodeCurveAccount(curveInfo);
   const mintState = spl.unpackMint(mint, mintInfo, spl.TOKEN_2022_PROGRAM_ID);
-  const pool = poolInfo ? pump.getPumpAmmProgram(null).coder.accounts.decode('pool', poolInfo.data) : null;
+  const pool = poolInfo ? decodePoolAccount(poolInfo) : null;
   assertLockedAccounts({ mint: intent.sourceMint, policy, config, curve, mintState, pool, allowZeroSupply });
   const accountEvidence = await Promise.all(accounts.map(async (info, i) => ({ address: keys[i].toBase58(), owner: info?.owner.toBase58() ?? null, dataHash: info ? await bytesHash(info.data) : null })));
   return { config, curve, pool, proof: { sharingConfig: configKey.toBase58(), observedSlot: response.context.slot.toString(), deploymentHash,

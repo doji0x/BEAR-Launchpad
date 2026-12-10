@@ -1,6 +1,6 @@
 # P4 conservative creator-fee qualification
 
-December 8, 2026. Follow-up to [payout verification and history recovery](p4-implementation.md), on the same branch and PR. No financial activation, deployment or chain transaction is included.
+December 8, 2026; recovery follow-up December 9. Follow-up to [payout verification and history recovery](p4-implementation.md), on the same branch and PR. No financial activation, deployment or chain transaction is included.
 
 The payout verifier establishes actual money received. This increment adds a separate, conservative funding certificate for creator fees proven by authenticated sweeps in the **same isolated collection transaction**. It keeps older balances, donations, unexplained inputs and rent out of the qualified ledger. Cash reservations and purchase/burn execution remain unimplemented; all public projections still report `spendable: false`.
 
@@ -65,7 +65,7 @@ Example: the curve sweeps 10,000 creator-fee lamports, and the vault also contai
 
 - This is a conservative same-transaction certificate, not complete historic attribution. Older per-trade fee payments, earlier separate sweeps, standalone external distributions and unsupported consolidations remain held until full vault/WSOL history is reconciled. That needs additional canonical-vault history cursors; a sharing-config payout cursor alone does not see every earlier inflow.
 - Some supported pool fees remain held because the bound deliberately subtracts all opening account lamports/rent. Additional qualification requires new independent evidence, not changing the original receipt or checking an admin box.
-- A durable reassessment/replay worker for held records remains to be implemented. There is no destructive public cursor-reset or manual qualify endpoint.
+- [Durable held-receipt reassessment](p4-reassessment-and-compatibility.md) is now implemented with bounded backfill, fenced leases and first-certificate-only recovery. There is no public cursor-reset or manual qualify endpoint.
 - Runtime metadata and deployment semantics remain trusted dependencies. These methods use SDK-encoded fixtures; no mainnet certificate or live deployed-program acceptance has been established.
 - Qualification does not reserve shared-worker cash, prove current solvency or authorize a signature. Before execution, implement purpose limits, shared cash/operating reserves, fresh balance ceilings, durable reservations and unresolved-attempt accounting. Do not spend held funds to cover another mint's shortfall.
 - The production worker address, official mint, managed custody and hosted gateway remain unset/unintegrated. Both purchase/burn paths, independent audit archives, monitoring and capped release evidence remain required.
@@ -73,3 +73,5 @@ Example: the curve sweeps 10,000 creator-fee lamports, and the vault also contai
 Validation covers actual encoded sweep/payout events, curve and graduated pool paths, protocol-fee rejection, unknown opening funds, account-funding/rent exclusion, unsafe-number rejection, held-to-first-certificate recovery, immutable positive certificates, source isolation, replay and atomic rollback at every new funding table. The full local service run passed 152 tests; the final additional vault-outflow regression passed in the 11-test funding suite, and all 25 history/funding database tests passed after that guard. The service suite now contains 153 tests. Historical claim/cycle tests (65), treasury SDK tests (7), lint and the frontend build pass. Root typecheck retains 418 existing diagnostics versus 426 at the recorded baseline, with no new normalized diagnostic text. Current code-commit CI is recorded in PR #18.
 
 Primary references: [Pump fee sweeps and bucket meanings](https://github.com/pump-fun/pump-public-docs/blob/main/docs/instructions/SWEEP_FEES.md), [creator-fee sharing and native consolidation](https://github.com/pump-fun/pump-public-docs/blob/main/docs/instructions/CREATOR_FEE_SHARING.md), [pinned Pump SDK 4.1.0](https://www.npmjs.com/package/@pump-fun/pump-sdk/v/4.1.0), and [Anchor CPI events](https://www.anchor-lang.com/docs/features/events).
+
+Current validation and migration 006: [compatibility and reassessment handoff](p4-reassessment-and-compatibility.md), 173 service tests plus 72 historical regressions; the earlier counts above describe the original funding increment.

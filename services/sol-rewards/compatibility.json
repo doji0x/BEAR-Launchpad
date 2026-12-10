@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "decoderVersion": "reviewed-prefix-layouts/1",
+  "packageLockSha256": "4dd7115453c67fcd9337d209919fb1a729dd205cdc14ebdf4c20e6a3c90c89d7",
+  "packages": {
+    "@pump-fun/pump-sdk": {
+      "version": "4.1.0",
+      "idlSha256": {
+        "src/idl/pump.json": "7616681ea557975f9f623ac211080f22a93060781eaf4765b0a488d980997207",
+        "src/idl/pump_amm.json": "b7d8c57a4d9c4dd0109a9ab893052352333252d4eedced10ac091d4d66cab89b",
+        "src/idl/pump_fees.json": "f111d2e5c9aa3d4e64d6a4e6b6f34300ccb1eaf6abc46834fe491836dc90aa74"
+      }
+    },
+    "@pump-fun/pump-swap-sdk": {
+      "version": "2.1.0",
+      "idlSha256": {
+        "src/idl/pump_amm.json": "b7d8c57a4d9c4dd0109a9ab893052352333252d4eedced10ac091d4d66cab89b"
+      }
+    }
+  },
+  "publicDocumentationCommit": "e244b35ba70864c029411e81ed1bbd4dee4d2926",
+  "publicIdlBlobs": {
+    "pump.json": "62c20458667fe0f1e86bebb683ecb39984dd60b0",
+    "pump_amm.json": "d907b16a91f035aeb3c3182bfa0972a91bf23a86",
+    "pump_fees.json": "a06cfeca8aed4d984091c023ec4d5ef3fa0bdda7"
+  },
+  "accountLengths": {
+    "pool": [
+      211,
+      243,
+      244,
+      245,
+      261,
+      270,
+      271,
+      287,
+      300
+    ],
+    "bondingCurve": [
+      49,
+      81,
+      82,
+      83,
+      115,
+      124,
+      125,
+      141,
+      151,
+      166,
+      206
+    ],
+    "global": [
+      1045,
+      1054,
+      1087,
+      1088,
+      1096,
+      1104
+    ]
+  },
+  "deploymentPolicy": "Caller-supplied reviewed program-data hashes remain required. No live deployment is approved by this manifest. Unknown lengths or deployment changes pause verification.",
+  "eventPolicy": "Payout and creator-sweep schemas only. Full historical TradeEvent provenance and deployment transition approval are not implemented."
+}

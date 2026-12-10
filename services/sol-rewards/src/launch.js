@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { canonicalJson, requireValue, RewardError, sha256 } from '../../../base44/shared/solRewards/primitives.js';
 import { validateLaunchIntent, walletIntentMessage } from '../../../base44/shared/solRewards/launchIntent.js';
 import { buildSharingInstructions, pump } from './pump-adapter.js';
+import { decodeGlobalAccount } from './protocol-layouts.js';
 import { assertProgramSnapshot, assertSnapshot, programPinKeys } from './program-pins.js';
 const require = createRequire(import.meta.url);
 const web3 = require('@solana/web3.js'), spl = require('@solana/spl-token'), BN = require('bn.js');
@@ -117,7 +118,7 @@ export async function prepareAtomicLaunch({ connection, intent, policy, lookupAd
   if (intent.firstBuy) {
     const info = snapshot.value[6];
     requireValue(info?.owner.equals(pump.PUMP_PROGRAM_ID) && !info.executable, 'INVALID_GLOBAL_OWNER');
-    const global = pump.PUMP_SDK.decodeGlobal(info);
+    const global = decodeGlobalAccount(info);
     const fee = key(intent.firstBuy.feeRecipient), buyback = key(intent.firstBuy.buybackFeeRecipient);
     requireValue(!fee.equals(PublicKey.default) && !buyback.equals(PublicKey.default) && [global.feeRecipient, ...global.feeRecipients].some(k => k.equals(fee)) && global.buybackFeeRecipients.some(k => k.equals(buyback)), 'INVALID_PROTOCOL_FEE_RECIPIENT');
   }

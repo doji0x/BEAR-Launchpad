@@ -1,9 +1,11 @@
 import { createRequire } from 'node:module';
 import { address, requireValue } from '../../../base44/shared/solRewards/primitives.js';
 import { validatePolicy } from '../../../base44/shared/solRewards/policy.js';
+import { assertSdkCompatibility } from './compatibility.js';
 
 // This isolated, pinned SDK graph does not upgrade historical Base44 adapters.
 const require = createRequire(import.meta.url);
+assertSdkCompatibility();
 export const pump = require('@pump-fun/pump-sdk');
 export const pumpSwap = require('@pump-fun/pump-swap-sdk');
 const { PublicKey } = require('@solana/web3.js');

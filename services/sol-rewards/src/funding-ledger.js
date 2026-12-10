@@ -1,6 +1,7 @@
 import { allocationDelta } from '../../../base44/shared/solRewards/policy.js';
 import { atomic, canonicalJson, MAX_U64, requireValue, sha256 } from '../../../base44/shared/solRewards/primitives.js';
 import { appendAudit } from './journal.js';
+import { queueFundingReassessment } from './funding-reassessment-queue.js';
 
 // Internal only: the indexer obtains assessments from authenticated RPC
 // execution. Never accept a certificate/qualified amount from an HTTP body.
@@ -11,6 +12,10 @@ export async function recordFundingAssessment(client, { receiptId, payout, asses
     hash===await sha256(canonicalJson(e)),'INVALID_FUNDING_ASSESSMENT');
   const qualified=atomic(e.qualifiedWorkerLamports,{ max: MAX_U64 }), held=atomic(e.heldWorkerLamports,{ max: MAX_U64 });
   requireValue(qualified>=0n && held>=0n && qualified+held===BigInt(payout.evidence.workerLamports),'INVALID_FUNDING_ASSESSMENT');
+  const { rows: [certified] }=await client.query('SELECT assessment_hash FROM sol_rewards.funding_certificates WHERE receipt_id=$1',[receiptId]);
+  // Missing or changed metadata on a later replay must not downgrade an
+  // already-positive certificate to a new "held" observation either.
+  requireValue(!certified || certified.assessment_hash===hash,'FUNDING_CERTIFICATE_CONFLICT');
   await client.query(`INSERT INTO sol_rewards.funding_assessments(assessment_hash,receipt_id,qualified_worker_lamports,method,evidence)
     VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,[hash,receiptId,e.qualifiedWorkerLamports,e.method,e]);
   const { rows: [saved] }=await client.query('SELECT receipt_id,evidence FROM sol_rewards.funding_assessments WHERE assessment_hash=$1',[hash]);
@@ -18,6 +23,7 @@ export async function recordFundingAssessment(client, { receiptId, payout, asses
   const aggregate=`${e.cluster}:${e.sourceMint}`, fields={ sourceMint: e.sourceMint,policyHash: e.policyHash,receiptId,evidenceHash: hash };
   if (qualified===0n) {
     await appendAudit(client,aggregate,'funding.held',{ ...fields,amountLamports: e.heldWorkerLamports,reasonCode: e.reason },{ correlationId });
+    await queueFundingReassessment(client,{ receiptId,sourceMint: e.sourceMint,policyHash: e.policyHash,correlationId });
     return;
   }
   const inserted=await client.query(`INSERT INTO sol_rewards.funding_certificates(receipt_id,assessment_hash,qualified_worker_lamports)

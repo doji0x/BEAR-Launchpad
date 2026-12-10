@@ -8,6 +8,7 @@ import { verifyRewardTransaction } from './reward-proof.js';
 import { pump } from './pump-adapter.js';
 import { MAINNET_GENESIS } from './launch.js';
 import { recordFundingAssessment } from './funding-ledger.js';
+import { verificationFailure } from '../../../base44/shared/solRewards/verificationFailure.js';
 
 const cursorQuery = 'SELECT * FROM sol_rewards.reward_cursors WHERE cluster=$1 AND source_mint=$2';
 const pendingQuery = `SELECT i.* FROM sol_rewards.reward_history_items i
@@ -81,9 +82,9 @@ export function createRewardIndexer({ pool, connection }) {
           signature: source.launch_signature, slot: source.launch_slot, revision: '0' }, { correlationId });
       });
       const { rows: [cursor] } = await pool.query(cursorQuery, identity(source));
-      const waiting = async (observationCode, signature = cursor.checkpoint_signature) => transaction(pool, async client => {
+      const waiting = async (observationCode, diagnostic, signature = cursor.checkpoint_signature) => transaction(pool, async client => {
         await lockCursor(client, source, cursor.revision);
-        await appendAudit(client, aggregate(source), 'history.waiting', { ...fields(source), signature, observationCode }, { correlationId });
+        await appendAudit(client, aggregate(source), 'history.waiting', { ...fields(source), signature, observationCode, ...diagnostic }, { correlationId });
         // Fence this observation too, preventing a late observer from describing
         // a newer cursor or flooding duplicate alerts after another worker advances.
         await client.query('UPDATE sol_rewards.reward_cursors SET revision=revision+1 WHERE cluster=$1 AND source_mint=$2', identity(source));
@@ -98,9 +99,9 @@ export function createRewardIndexer({ pool, connection }) {
             page = await connection.getSignaturesForAddress(new PublicKey(source.sharing_config), {
               limit: pageSize, minContextSlot: Number(cursor.checkpoint_slot), ...(cursor.before_signature ? { before: cursor.before_signature } : {}),
             }, 'finalized');
-          } catch (error) { return await waiting(error instanceof RewardError ? 'VERIFICATION_FAILED' : 'READ_UNAVAILABLE'); }
+          } catch (error) { return await waiting(error instanceof RewardError ? 'VERIFICATION_FAILED' : 'READ_UNAVAILABLE', verificationFailure(error, { rpcOnly: true })); }
           let checked;
-          try { checked = validatePage(page, cursor, pageSize); } catch { return await waiting('HISTORY_GAP'); }
+          try { checked = validatePage(page, cursor, pageSize); } catch { return await waiting('HISTORY_GAP', verificationFailure(new RewardError('HISTORY_GAP'))); }
           const { items, found } = checked;
           const pageHash = await sha256(canonicalJson({ items, found, anchor: cursor.checkpoint_signature, before: cursor.before_signature }));
           return await transaction(pool, async client => {
@@ -137,7 +138,7 @@ export function createRewardIndexer({ pool, connection }) {
             launchSignature: source.launch_signature, launchSlot: source.launch_slot, signature: item.signature, expectedSlot: item.finalized_slot });
           requireValue((verified.outcome === 'failed') === item.listed_failed, 'HISTORY_STATUS_CONFLICT');
         } catch (error) {
-          return await waiting(error instanceof RewardError && error.code !== 'FINALIZED_HISTORY_UNAVAILABLE' ? 'VERIFICATION_FAILED' : 'READ_UNAVAILABLE', item.signature);
+          return await waiting(error instanceof RewardError && error.code !== 'FINALIZED_HISTORY_UNAVAILABLE' ? 'VERIFICATION_FAILED' : 'READ_UNAVAILABLE', verificationFailure(error), item.signature);
         }
         return await transaction(pool, async client => {
           await lockCursor(client, source, cursor.revision);
