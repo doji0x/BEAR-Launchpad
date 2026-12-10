@@ -1,12 +1,37 @@
 import { auditEvent as v1Event, emitOperationalEvent as validateV1 } from './audit-v1.js';
-import { atomic, canonicalJson, exactKeys, hashValue, requireValue, uuid } from './primitives.js';
+import { address, atomic, canonicalJson, exactKeys, hashValue, requireValue, signature, uuid } from './primitives.js';
 import { validateVerificationFailure } from './verificationFailure.js';
 export { chainEvent, publicFailure } from './audit-v1.js';
 
 // v1 is frozen in audit-v1.js. A writer release is independent of its schema:
 // add reviewed writer identities here without invalidating historical records.
-const writerVersion = 'sol-rewards/0.2.0';
-const schema2Writers = Object.freeze(['sol-rewards/0.2.0']);
+const writerVersion = 'sol-rewards/0.3.0';
+const schema2Writers = Object.freeze(['sol-rewards/0.2.0','sol-rewards/0.3.0']);
+const cashEvents = Object.freeze({
+  'cash.opened': ['slot','evidenceHash'],
+  'cash.page_saved': ['scanId','itemCount','pageHash'],
+  'cash.transaction_verified': ['signature','slot','amountLamports','evidenceHash'],
+  'cash.checkpointed': ['signature','slot'],
+  'cash.waiting': ['verificationReason','retryClass'],
+  'cash.receipt_bound': ['receiptId','signature','amountLamports','evidenceHash'],
+  'cash.seed_bound': ['requestId','signature','amountLamports','evidenceHash'],
+  'cash.reserved': ['reservationId','purpose','amountLamports','feeLamports','rentLamports','evidenceHash'],
+  'cash.frozen': ['reservationId'],
+  'cash.cancelled': ['reservationId'],
+  'cash.reservation_rejected': ['reservationId','verificationReason','retryClass'],
+});
+function cashEvent(type,fields,context) {
+  exactKeys(fields,['sourceMint','policyHash','workerAddress',...cashEvents[type]]);
+  address(fields.workerAddress);
+  const validators={ slot: atomic,evidenceHash: hashValue,scanId: uuid,itemCount: atomic,pageHash: hashValue,signature,amountLamports: atomic,
+    receiptId: uuid,requestId: uuid,reservationId: uuid,feeLamports: atomic,rentLamports: atomic,
+    purpose: value => requireValue(['official','child','collection'].includes(value),'INVALID_PURPOSE') };
+  for (const field of cashEvents[type]) if (validators[field]) validators[field](fields[field]);
+  const rejected=['cash.waiting','cash.reservation_rejected'].includes(type);
+  if (rejected) validateVerificationFailure(fields);
+  const base=v1Event('policy.registered',{ sourceMint: fields.sourceMint,policyHash: fields.policyHash },context);
+  return { ...base,...fields,eventType: type,severity: rejected ? 'WARN' : 'INFO',outcome: rejected ? 'denied' : 'success' };
+}
 const reassessmentEvents = Object.freeze({
   'funding.reassessment_queued': [],
   'funding.reassessment_requested': ['requestId'],
@@ -35,7 +60,8 @@ function reassessmentEvent(type, fields, context) {
 export function auditEvent(type, fields, context) {
   requireValue(fields && Object.getPrototypeOf(fields) === Object.prototype, 'INVALID_FIELDS');
   let event;
-  if (Object.hasOwn(reassessmentEvents, type)) event = reassessmentEvent(type, fields, context);
+  if (Object.hasOwn(cashEvents,type)) event = cashEvent(type,fields,context);
+  else if (Object.hasOwn(reassessmentEvents, type)) event = reassessmentEvent(type, fields, context);
   else if (type === 'history.waiting') {
     const { verificationReason, retryClass, ...legacyFields } = fields;
     validateVerificationFailure({ verificationReason, retryClass });

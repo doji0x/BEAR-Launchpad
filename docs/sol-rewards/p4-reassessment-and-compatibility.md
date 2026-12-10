@@ -2,6 +2,8 @@
 
 December 9, 2026. Implemented on `feat/sol-rewards-locking-observability`, following the [SDK/readiness review](sdk-readiness-review-2026-12-09.md). This increment fixes reviewed account decoding and audit compatibility and adds durable reassessment of held receipts. It submits no financial transactions and keeps all funding projections non-spendable.
 
+Follow-up: the [December 10 shared cash implementation](p4-shared-cash-reservations.md) adds reward-to-cash verification and unsigned reservations. This document retains the December 9 validation record; signed debit settlement and complete historical attribution remain open.
+
 The policy remains SOL-only, exactly 10% treasury / 90% worker recipients and gross allocations of 10% treasury, 15% official-token purchase/burn, 74% source-token purchase/burn and 1% operations. The official mint, production worker and operating limits remain unset. No previously rejected mint is substituted.
 
 ## Reviewed protocol readers
