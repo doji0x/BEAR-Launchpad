@@ -3,7 +3,18 @@ import { cn } from "../../lib/utils"
 import { buildSrcSet, buildTransformUrl, splitImageProps } from "./image-helpers"
 import { useResponsiveImage } from "./use-responsive-image"
 
+/**
+ * @typedef {import('./image').ImageProps & {
+ *   parsed: NonNullable<ReturnType<typeof import('./image-helpers').parseWixMediaUrl>>,
+ *   focalPoint?: { x: number, y: number }, aspectRatio?: string,
+ *   onSourceChange?: (source: string, className: string) => void
+ * }} ResponsiveImageProps
+ */
 export const ResponsiveImage = React.forwardRef(
+  /**
+   * @param {ResponsiveImageProps} props
+   * @param {React.ForwardedRef<HTMLImageElement>} ref
+   */
   ({ src, parsed, fittingType, focalPoint, quality, className, style, aspectRatio, onLoad, onSourceChange, ...props }, ref) => {
     const { wrapperRef, imgRef, loaded, options, handleLoad } = useResponsiveImage(
       { parsed, fittingType, focalPoint, quality, className, onLoad, onSourceChange }, ref

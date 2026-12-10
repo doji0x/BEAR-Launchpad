@@ -1,13 +1,19 @@
 # The Bull Pad
 
-**The Bull Pad** is a Solana launchpad focused on token buybacks and permanent supply burns. Coin launching is currently restricted to administrators in the app interface; wallet-based profiles, the social feed, and supported creator metadata editing remain available.
+**The Bull Pad** is a Solana launchpad focused on token buybacks and permanent supply burns. New launches are paused on this development branch while the SOL rewards system is completed; wallet-based profiles, the social feed, and supported creator metadata editing remain available.
 
 - **Repository:** [doji0x/BEAR-Launchpad](https://github.com/doji0x/BEAR-Launchpad)
 - **Published app:** [solvalidate.base44.app](https://solvalidate.base44.app)
 
-## Launch and reward model
+## SOL rewards implementation
 
-The launchpad's intended model allocates **80% of each launched coin's creator rewards to buying back that coin's own token**, then permanently burns the purchased tokens. The remaining 20% is retained in the treasury. This is a reward allocation, **not an 80% burn of the initial token supply** and not a trading tax. The launch UI describes native-token pairing through pump.fun; actual pair support depends on the selected asset and protocol configuration.
+The [SOL rewards implementation plan](docs/sol-rewards/implementation-plan.md) specifies the next release: SOL pairs, locked 10% treasury / 90% worker recipients, 15% official-coin buy-and-burn, 74% originating-coin buy-and-burn, 1% operations, exact `BULL` mint suffixes, and durable audit/recovery logging. It supersedes the earlier 80/20 target for new development. The [implementation handoff](services/sol-rewards/README.md) covers the P1 ledger/audit foundation, P2 atomic locking/verifier, P3 encrypted BULL inventory, restricted signing and saved-transaction recovery, and P4 payout verification/history recovery. Legacy creation and reward-edit routes return 410 on this branch; saved status checks remain. The [P3 implementation and path review](docs/sol-rewards/p3-implementation.md) separates tested code from the remaining custody, live-chain, gateway and wallet gates. The [P4 path review](docs/sol-rewards/p4-implementation.md) records the unsigned collection builder, payout proofs, durable history cursors and the remaining funding-provenance/cash-reservation gate. [Conservative funding controls](docs/sol-rewards/p4-funding-controls.md) separately qualify supported creator-sweep fees while retaining unknown funds and rent as held amounts. Unsigned shared cash reservations are implemented; financial activation remains disabled; the historical worker described below has not been migrated. This branch has not been deployed.
+
+The [December 9 SDK and readiness review](docs/sol-rewards/sdk-readiness-review-2026-12-09.md) records current package/IDL/runtime differences, a reproduced short-pool decoder issue, logging gaps and the ordered remaining work. It includes read-only mainnet configuration evidence and 153 passing service tests; it does not establish live launch, payout or burn acceptance. The [implementation follow-up](docs/sol-rewards/p4-reassessment-and-compatibility.md) fixes reviewed pool/layout decoding and audit compatibility and adds durable held-reward reassessment. Its December 9 run passed 173 service tests plus 72 historical regressions. The [December 10 cash follow-up](docs/sol-rewards/p4-shared-cash-reservations.md) adds finalized worker history, exact reward-to-cash binding, explicit operating seeds, shared reservations and durable denial/recovery events. That milestone passed 206 service tests plus 72 historical regressions. The [P5 implementation](docs/sol-rewards/p5-implementation.md) adds historical fee attribution, signed transaction settlement, collection and both atomic buy-and-burn executors. The [frontend check repair](docs/sol-rewards/frontend-checks.md) closes the historical typecheck and obsolete React-test failures.
+
+## Historical launch and reward model
+
+The historical model allocates **80% of each launched coin's creator rewards to buying back that coin's own token**, then permanently burns the purchased tokens. The remaining 20% is retained in the treasury. This is a reward allocation, **not an 80% burn of the initial token supply** and not a trading tax. The launch UI describes native-token pairing through pump.fun; actual pair support depends on the selected asset and protocol configuration. New development follows the SOL policy above; historical records retain their original policy.
 
 Buybacks and burns do not guarantee price appreciation, liquidity, or a coin's survival.
 
@@ -17,13 +23,13 @@ The site branding, per-coin reward messaging, and admin-only launch route do not
 
 - The existing reward worker is **single-mint**, not an automatic service for every newly launched coin. Per-coin automation requires isolated mint-specific reward sources, accounting, cycles, and authorization before activation.
 - The buyback worker still targets its previously configured mint. The site rename does not change that mint or redirect rewards. Verify the configured mint before activating automation.
-- `/launch-coin` requires a signed-in admin in the frontend. `/launch` and `/atomic-v1` redirect through that guarded route. Frontend gating does **not** establish admin enforcement for every launch API; backend enforcement must be reviewed separately.
+- `/launch-coin` requires a signed-in admin in the frontend. `/launch` and `/atomic-v1` redirect through that guarded route. This branch authenticates historical launch handlers before privileged work and retires creation/reward-edit routes while the new atomic-lock gateway is completed. Hosted enforcement requires coordinated redeployment; locally verified code is not evidence that an existing coin is locked.
 - Automation is explicitly enabled or paused through the admin dashboard. A scheduled check does not guarantee transaction completion within that interval.
 
 ## App features
 
-- **Admin coin launch:** Upload artwork, enter coin details, choose the first buy and supported pair/reward options, then approve through Phantom on `/launch-coin`. Public launch buttons are hidden from non-admin users.
-- **Admin V1 console:** `/admin/v1-launch` provides the separate server-signed V1 launch flow, subject to transaction-size, RPC, and network support.
+- **Admin coin launch:** `/launch-coin` displays paused availability and the fixed SOL rewards policy while the new gateway is completed. No creation signature is requested on this branch.
+- **Admin V1 console:** `/admin/v1-launch` preserves authorized historical status access. New V1 creation/signing is retired on this branch.
 - **Reward operations:** `/admin/buybacks` exposes claim status, reward-funded cycles, receipts, pause/resume controls, and recovery for the configured mint. Manual escrow claims stay in the treasury and do not automatically fund the reward cycle.
 - **Creator metadata editing:** `/edit-coin` supports authorized updates for eligible launches using the launching wallet's signed request. Served metadata changes do not rewrite immutable chain history or force external caches to refresh.
 - **Community:** Wallet-based profiles and a social feed are available at `/profile/:wallet` and `/feed`.
@@ -76,6 +82,7 @@ Available checks:
 ```bash
 npm run lint
 npm run typecheck
+npm run test:frontend
 npm run build
 ```
 

@@ -1,0 +1,26 @@
+{
+  "name": "bullpad-sol-rewards",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "test": "node test/run-tests.js",
+    "test:unit": "node --test test/policy.test.js test/audit.test.js test/auth.test.js test/endpoint.test.js test/sdk.test.js test/launch.test.js test/lock-proof.test.js test/browser-review.test.js test/mint-vault.test.js test/reward-proof.test.js test/funding-proof.test.js test/protocol-layouts.test.js test/cash-proof.test.js test/fee-history-proof.test.js test/worker-execution.test.js",
+    "test:database": "node test/run-tests.js --database"
+  },
+  "dependencies": {
+    "@pump-fun/pump-sdk": "4.1.0",
+    "@pump-fun/pump-swap-sdk": "2.1.0",
+    "@solana/spl-token": "0.4.15",
+    "@solana/web3.js": "1.99.0",
+    "bn.js": "5.2.5",
+    "bs58": "6.0.0",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "embedded-postgres": "19.0.0-beta.20"
+  }
+}

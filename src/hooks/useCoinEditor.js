@@ -4,7 +4,7 @@ import { coinEditorCall, mimeFromUrl, editorImageTypes, saveCreatorCoin } from '
 
 export default function useCoinEditor() {
   const wallet = usePhantomWallet(), lock = useRef(false);
-  const [launch, setLaunch] = useState(null), [fields, setFields] = useState({});
+  const [launch, setLaunch] = useState(null), [fields, setFields] = useState(/** @type {Record<string, string>} */ ({}));
   const [file, setSelectedFile] = useState(null), [busy, setBusy] = useState(false);
   const [error, setError] = useState(''), [stage, setStage] = useState(''), [saved, setSaved] = useState(null);
   const adopt = data => { setLaunch(data); setFields({ name: data.name, imageUrl: data.imageUrl, imageMime: editorImageTypes.includes(data.imageMime) ? data.imageMime : 'image/png', ...data.socials }); setSelectedFile(null); };

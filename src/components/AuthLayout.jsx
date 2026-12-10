@@ -1,6 +1,7 @@
 import React from "react";
 import BrandIdentity from '@/components/BrandIdentity';
 
+/** @param {{ icon: React.ElementType, title: React.ReactNode, subtitle?: React.ReactNode, footer?: React.ReactNode, children?: React.ReactNode }} props */
 export default function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">

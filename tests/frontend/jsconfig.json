@@ -1,0 +1,5 @@
+{
+  "extends": "../../jsconfig.json",
+  "include": ["../../src/types/**/*.d.ts", "./contracts.jsx"],
+  "exclude": ["../../node_modules", "../../dist"]
+}

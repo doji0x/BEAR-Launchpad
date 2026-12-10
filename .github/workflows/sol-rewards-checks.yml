@@ -1,0 +1,37 @@
+name: SOL rewards and launch locking
+on:
+  pull_request:
+    paths:
+      - 'base44/shared/solRewards/**'
+      - 'base44/functions/**'
+      - 'services/sol-rewards/**'
+      - 'src/lib/solRewardsLaunchReview.js'
+      - 'src/hooks/useUnifiedLaunch.js'
+      - 'src/components/launch/UnifiedLaunchForm.jsx'
+      - 'tests/treasury/**'
+      - 'eslint.config.js'
+      - '.github/workflows/sol-rewards-checks.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  foundation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: services/sol-rewards
+      - name: Test policy, authorization, SDK and real PostgreSQL recovery
+        run: npm test
+        working-directory: services/sol-rewards
+      - name: Test historical claims and treasury SDK regression
+        run: |
+          node --import ./tests/claims/register.mjs --test tests/claims/*.test.mjs
+          node --test tests/treasury/sdk.test.mjs
+      - run: npm run lint
+      - run: npm run build

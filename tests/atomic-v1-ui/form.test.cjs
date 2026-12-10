@@ -5,7 +5,8 @@ const ts = require('typescript');
 const React = require('react');
 const { renderToStaticMarkup } = require('react-dom/server');
 
-// Render the actual form with presentational children; no wallet or RPC calls.
+// Render the retained historical form with presentational children; no wallet or RPC calls.
+// This does not mount a public launch route; current route/pause checks live in atomic-v1-react.
 const source = fs.readFileSync('src/components/atomic/AtomicV1Form.jsx', 'utf8');
 const { outputText } = ts.transpileModule(source, { compilerOptions: {
   module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX,
@@ -28,10 +29,10 @@ function button(overrides, props = {}) {
   const match = html.match(/<button[^>]*type="submit"[^>]*>/);
   assert.ok(match); return match[0];
 }
-test('public launch remains clickable before any size preview is available', () => {
+test('historical form remains clickable before any size preview is available', () => {
   assert.doesNotMatch(button({}, { allowUnestimatedSubmit: true }), /disabled/);
 });
-test('in-flight or stale negative previews do not block a fresh public preparation', () => {
+test('in-flight or stale negative previews do not block the historical unestimated-submit mode', () => {
   assert.doesNotMatch(button({ sizing: true }, { allowUnestimatedSubmit: true }), /disabled/);
   assert.doesNotMatch(button({ size: { remainingBytes: -1 } }, { allowUnestimatedSubmit: true }), /disabled/);
 });

@@ -12,7 +12,7 @@ import useAstraChat from '@/hooks/useAstraChat';
 
 // One page holds everything Astra: the live chat, past conversations and the crew job log.
 export default function AdminAstra() {
-  const [user, setUser] = useState();
+  const [user, setUser] = useState(/** @type {import('@base44/sdk').User | undefined} */ (undefined));
   const [tab, setTab] = useState('chat');
   const chat = useAstraChat();
   useEffect(() => { base44.auth.me().then(setUser); }, []);

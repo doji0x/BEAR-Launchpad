@@ -5,6 +5,13 @@ import pluginReactHooks from "eslint-plugin-react-hooks";
 import pluginUnusedImports from "eslint-plugin-unused-imports";
 
 export default [
+  { ignores: ["services/sol-rewards/node_modules/**"] },
+  {
+    files: ["base44/shared/solRewards/**/*.js", "services/sol-rewards/{src,test,scripts}/**/*.js", "src/lib/solRewardsLaunchReview.js"],
+    ...pluginJs.configs.recommended,
+    languageOptions: { globals: { ...globals.node, ...globals.browser }, ecmaVersion: 2022, sourceType: "module" },
+    rules: { "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "varsIgnorePattern": "^_" }] },
+  },
   {
     files: [
       "src/components/**/*.{js,mjs,cjs,jsx}",

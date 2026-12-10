@@ -14,7 +14,7 @@ import useMetadataOverride from '@/hooks/useMetadataOverride';
 const sourceLabels = { public: 'Public launch', admin: 'Admin launch', atomic_v1: 'Atomic V1 launch' };
 
 export default function AdminMetadataOverride() {
-  const [user, setUser] = useState();
+  const [user, setUser] = useState(/** @type {Partial<import('@base44/sdk').User> | undefined} */ (undefined));
   const [coinMint, setCoinMint] = useState('');
   const state = useMetadataOverride();
   useEffect(() => { base44.auth.me().then(setUser).catch(() => setUser({})); }, []);

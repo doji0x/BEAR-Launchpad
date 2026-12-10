@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePhantomWallet } from '@/contexts/PhantomWalletContext';
-import { hasLaunchMintKey } from '@/lib/launchMintKey';
-import { toBase64 } from '@/lib/unifiedLaunch';
-import { initialLaunchInput, invokeLaunch, readLaunches, persistLaunch, forgetLaunch, createLaunchDraft, launchParams, normalizeLaunch } from '@/lib/unifiedLaunch';
-import { checkLaunch, executeLaunch, configureLaunchRewards, waitForLaunch } from '@/lib/launchExecution';
+import { initialLaunchInput, invokeLaunch, readLaunches, persistLaunch } from '@/lib/unifiedLaunch';
+import { checkLaunch } from '@/lib/launchExecution';
 
 export default function useUnifiedLaunch() {
   const wallet = usePhantomWallet(), lock = useRef(false), alive = useRef(true), addressRef = useRef(wallet.address);
   addressRef.current = wallet.address;
   const [input, setInput] = useState(initialLaunchInput), [file, setFile] = useState(null), [attempts, setAttempts] = useState([]);
-  const [settings, setSettings] = useState({ pairs: [] }), [optionsLoading, setOptionsLoading] = useState(true), [historyLoading, setHistoryLoading] = useState(false);
-  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [stage, setStage] = useState(''), [preflight, setPreflight] = useState(null), [result, setResult] = useState(null), [recovery, setRecovery] = useState(null);
+  const [settings, setSettings] = useState({ pairs: [], reason: '' }), [optionsLoading, setOptionsLoading] = useState(true), [historyLoading, setHistoryLoading] = useState(false);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [stage, setStage] = useState(''), [preflight] = useState(null), [result, setResult] = useState(null), [recovery, setRecovery] = useState(null);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const persist = row => {
     persistLaunch(row);
@@ -55,55 +53,18 @@ export default function useUnifiedLaunch() {
     } catch (reason) { if (alive.current && addressRef.current === owner) setError(reason.response?.data?.error || reason.message || 'Unable to complete this launch.'); }
     finally { lock.current = false; if (alive.current) { setBusy(false); setStage(''); } }
   };
-  async function run(saved) {
-    saved = await executeLaunch(saved, wallet, persist, setStage, setPreflight);
-    for (let i = 0; i < 12 && saved.status === 'pending' && alive.current && addressRef.current === saved.walletAddress; i++) { setStage('Waiting for on-chain confirmation…'); await waitForLaunch(); saved = await checkLaunch(saved, persist); }
-    if (saved.status === 'confirmed') {
-      setRecovery(null);
-      if (alive.current && addressRef.current === saved.walletAddress) await configureLaunchRewards(saved, wallet, persist, setStage);
-    }
-  }
+  // This legacy hook can reconcile saved launches but cannot request signatures.
+  const paused = () => { throw new Error(settings.reason || 'New launches are paused. Saved launch status remains available.'); };
   const check = saved => guarded(async () => { setStage('Checking this coin on-chain…'); await checkLaunch(saved, persist); });
   const resume = saved => guarded(async () => {
     if (wallet.address !== saved.walletAddress) throw new Error('Connect the original launch wallet.');
-    setStage('Checking the saved launch before resuming…');
+    setStage('Checking the saved launch…');
     const checked = await checkLaunch(saved, persist);
-    if (checked.status === 'confirmed') { if (checked.feeRecipients?.length && checked.rewardStatus !== 'confirmed') await configureLaunchRewards(checked, wallet, persist, setStage); return; }
-    if (checked.status === 'pending') throw new Error('This transaction may still land. Keep this launch and check again before requesting another approval.');
-    if (!hasLaunchMintKey(checked.requestId)) throw new Error('Resume in the original browser where the mint key was saved.');
-    if (!Number(checked.firstBuyAmount)) { setRecovery(checked); setInput({ ...initialLaunchInput, ...launchParams(checked), firstBuyAmount: '' }); setFile(null); setPreflight(null); return; }
-    await run(checked);
+    if (checked.status !== 'confirmed') paused();
   });
-  const launch = event => { event.preventDefault(); return guarded(async () => {
-    if (!wallet.address) { await wallet.connect(); return; }
-    let saved;
-    if (recovery) {
-      const checked = await checkLaunch(recovery, persist);
-      if (checked.status === 'confirmed') { setRecovery(null); return; }
-      if (checked.status === 'pending') throw new Error('The previous launch is still pending. Check again later.');
-      saved = { ...checked, ...normalizeLaunch(input) };
-    } else {
-      if (attempts.length) throw new Error('Check or resume your saved launch before creating another coin.');
-      saved = await createLaunchDraft(input, file, wallet.address, setStage);
-    }
-    persist(saved); await run(saved);
-  }); };
-  const remove = saved => guarded(async () => {
-    if (!wallet.address || wallet.address !== saved.walletAddress || wallet.provider?.publicKey?.toString() !== saved.walletAddress) throw new Error('Connect the original launch wallet to delete this saved launch.');
-    setStage('Confirm deletion in Phantom…');
-    const message = `Curated: delete saved launch\nRequest: ${saved.requestId}\nWallet: ${saved.walletAddress}`;
-    const signed = await wallet.provider.signMessage(new TextEncoder().encode(message), 'utf8');
-    setStage('Deleting saved launch…');
-    await invokeLaunch({ action: 'deleteSaved', requestId: saved.requestId, walletAddress: saved.walletAddress, signature: toBase64(signed.signature) });
-    forgetLaunch(saved);
-    if (alive.current && addressRef.current === saved.walletAddress) {
-      setAttempts(current => current.filter(item => item.requestId !== saved.requestId));
-      setResult(current => current?.requestId === saved.requestId ? null : current);
-      setRecovery(current => current?.requestId === saved.requestId ? null : current);
-      setPreflight(null);
-    }
-  }, false);
-  const rewards = () => guarded(async () => { if (result?.status === 'confirmed' && result.walletAddress === wallet.address) await configureLaunchRewards(result, wallet, persist, setStage); });
+  const launch = event => { event.preventDefault(); return guarded(async () => paused()); };
+  const remove = () => guarded(async () => { throw new Error('Saved-launch deletion is retired. Historical status remains available.'); }, false);
+  const rewards = () => guarded(async () => { throw new Error('Legacy reward changes are retired. New coins must lock rewards during creation.'); });
   const cancelRecovery = () => { setRecovery(null); setInput(initialLaunchInput); };
   return { wallet, input, setInput, file, setFile, settings, busy, loading: optionsLoading || historyLoading, error, stage, preflight, result, attempts, recovery, launch, check, resume, remove, rewards, cancelRecovery };
 }
