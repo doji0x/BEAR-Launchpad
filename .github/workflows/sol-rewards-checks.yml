@@ -2,15 +2,20 @@ name: SOL rewards and launch locking
 on:
   pull_request:
     paths:
-      - 'base44/shared/solRewards/**'
+      - 'base44/shared/**'
       - 'base44/functions/**'
       - 'services/sol-rewards/**'
       - 'src/lib/solRewardsLaunchReview.js'
       - 'src/hooks/useUnifiedLaunch.js'
       - 'src/components/launch/UnifiedLaunchForm.jsx'
       - 'tests/treasury/**'
+      - 'tests/claims/**'
+      - 'package*.json'
+      - '.npmrc'
       - 'eslint.config.js'
       - '.github/workflows/sol-rewards-checks.yml'
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

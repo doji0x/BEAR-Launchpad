@@ -5,12 +5,13 @@ export { chainEvent, publicFailure } from './audit-v1.js';
 
 // v1 is frozen in audit-v1.js. A writer release is independent of its schema:
 // add reviewed writer identities here without invalidating historical records.
-const writerVersion = 'sol-rewards/0.4.0';
-const schema2Writers = Object.freeze(['sol-rewards/0.2.0','sol-rewards/0.3.0','sol-rewards/0.4.0']);
+const writerVersion = 'sol-rewards/0.5.0';
+const schema2Writers = Object.freeze(['sol-rewards/0.2.0','sol-rewards/0.3.0','sol-rewards/0.4.0','sol-rewards/0.5.0']);
 const cashEvents = Object.freeze({
   'worker.waiting': ['attemptId','stage','verificationReason','retryClass'],
   'worker.prepared': ['attemptId','reservationId','messageHash','evidenceHash'],
   'worker.signing': ['attemptId','messageHash'],
+  'worker.custody_saved': ['attemptId','messageHash','evidenceHash'],
   'worker.signed': ['attemptId','signature','messageHash','evidenceHash'],
   'worker.observed': ['attemptId','observationCode','attemptCount','leaseEpoch'],
   'worker.settled': ['attemptId','reservationId','evidenceHash','amountLamports','feeLamports','rentLamports','settlementOutcome','burnedUnits'],

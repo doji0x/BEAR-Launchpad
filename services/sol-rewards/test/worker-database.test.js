@@ -8,6 +8,7 @@ import { fundingFixture } from './funding-fixtures.js';
 import { web3 } from './launch-fixtures.js';
 import { createWorkerBuilder,workerApprovalQuery } from '../src/worker-builder.js';
 import { createWorkerSigner } from '../src/worker-signer.js';
+import { createEnvironmentWorkerCustody, createEnvironmentWorkerSigner } from '../src/worker-env-custody.js';
 import { createWorkerDelivery } from '../src/worker-delivery.js';
 import { createWorkerExpiry } from '../src/worker-expiry.js';
 import { createWorkerExecutors } from '../src/worker-executors.js';
@@ -16,9 +17,9 @@ import { verifyAuditPage } from '../src/journal.js';
 let admin,owner,indexerPool,cashPool,reserverPool,builderPool,signerPool,deliveryPool,reader,options;
 before(async()=>{
   options=JSON.parse(process.env.BULLPAD_TEST_DATABASE_CONFIG);assert.equal(options.host,'127.0.0.1');admin=new pg.Pool(options);await admin.query('CREATE DATABASE bullpad_worker_execution');options={...options,database:'bullpad_worker_execution'};owner=new pg.Pool(options);
-  for(const file of ['001_foundation.sql','002_launch_evidence.sql','003_mint_custody.sql','004_reward_history.sql','005_funding_qualification.sql','006_funding_reassessment.sql','007_shared_cash.sql','008_fee_attribution.sql','009_worker_execution.sql'])await owner.query(await readFile(new URL(`../migrations/${file}`,import.meta.url),'utf8'));
+  for(const file of ['001_foundation.sql','002_launch_evidence.sql','003_mint_custody.sql','004_reward_history.sql','005_funding_qualification.sql','006_funding_reassessment.sql','007_shared_cash.sql','008_fee_attribution.sql','009_worker_execution.sql','010_worker_env_custody.sql'])await owner.query(await readFile(new URL(`../migrations/${file}`,import.meta.url),'utf8'));
   for(const role of ['writer','reader','receipt_indexer','funding_reviewer','cash_reconciler','cash_reserver','fee_historian','worker_builder','worker_signer','worker_delivery'])if(!(await admin.query('SELECT 1 FROM pg_roles WHERE rolname=$1',[`sol_rewards_${role}`])).rowCount)await admin.query(`CREATE ROLE sol_rewards_${role} NOLOGIN`);
-  for(const file of ['worker-grants.sql','receipt-grants.sql','funding-grants.sql','reassessment-grants.sql','cash-grants.sql','history-grants.sql','execution-grants.sql'])await owner.query(await readFile(new URL(`../migrations/${file}`,import.meta.url),'utf8'));
+  for(const file of ['worker-grants.sql','receipt-grants.sql','funding-grants.sql','reassessment-grants.sql','cash-grants.sql','history-grants.sql','execution-grants.sql','env-custody-grants.sql'])await owner.query(await readFile(new URL(`../migrations/${file}`,import.meta.url),'utf8'));
   [indexerPool,cashPool,reserverPool,builderPool,signerPool,deliveryPool,reader]=['receipt_indexer','cash_reconciler','cash_reserver','worker_builder','worker_signer','worker_delivery','reader'].map(role=>new pg.Pool({...options,options:`-c role=sol_rewards_${role}`}));
 });
 after(async()=>{await Promise.all([owner,indexerPool,cashPool,reserverPool,builderPool,signerPool,deliveryPool,reader].map(p=>p?.end()));if(admin){await admin.query('DROP DATABASE bullpad_worker_execution');await admin.end();}});
@@ -189,4 +190,118 @@ test('lost custody response can recover the original signature after expiry with
   const paused=createWorkerSigner({pool:signerPool,connection:f.connection,managedSigner,allowSigning:false});
   const recovered=await paused.recoverSigned({attemptId:row.attempt_id});assert.equal(recovered.messageHash,row.message_hash);assert.equal(signCalls,1);
   assert.equal((await createWorkerExpiry({pool:cashPool,connection:f.connection,archiveHistoryVerified:true}).settleExpired({attemptId:row.attempt_id})).status,'expired');
+});
+
+const workerEnv = f => ({ WORKER_WALLET: JSON.stringify(Array.from(f.wallet.secretKey)) });
+const custodyIdentity = row => ({ workerAddress: row.worker_address, attemptId: row.attempt_id, messageHash: row.message_hash });
+async function signingIntent(f, row) {
+  const signer = createWorkerSigner({ pool: signerPool, connection: f.connection, allowSigning: true,
+    managedSigner: { signMessage: async () => { throw new Error('FIXTURE_CUSTODY_NOT_CALLED'); } } });
+  await assert.rejects(signer.signApproved({ attemptId: row.attempt_id }), /FIXTURE_CUSTODY_NOT_CALLED/);
+}
+
+for (const mode of [{ purpose: 'child' }, { purpose: 'official', graduated: true, legacy: true }]) {
+  test(`environment custody signs and settles the approved SDK buy-and-burn: ${JSON.stringify(mode)}`, async () => {
+    const f = await fixture(mode), row = await f.prepare();
+    const signer = createEnvironmentWorkerSigner({ pool: signerPool, connection: f.connection,
+      workerAddress: f.workerAddress, env: workerEnv(f), allowSigning: true });
+    await signer.signApproved({ attemptId: row.attempt_id });
+    const custody = (await owner.query('SELECT * FROM sol_rewards.worker_custody_signatures WHERE attempt_id=$1', [row.attempt_id])).rows[0];
+    const signed = (await owner.query('SELECT * FROM sol_rewards.worker_signed_transactions WHERE attempt_id=$1', [row.attempt_id])).rows[0];
+    assert.equal(custody.signature, signed.signature);
+    assert.equal((await f.delivery.dispatch({ attemptId: row.attempt_id })).code, 'SEND_ACCEPTED');
+    await f.land(row); await f.finishCash();
+    const settlement = (await owner.query('SELECT * FROM sol_rewards.worker_settlements WHERE attempt_id=$1', [row.attempt_id])).rows[0];
+    assert.equal(settlement.outcome, 'succeeded'); assert.equal(settlement.burned_units, row.terms.tokenUnits);
+  });
+}
+
+test('concurrent environment signing stores one custody result and one bounded audit event', async () => {
+  const f = await fixture(), row = await f.prepare();
+  const signer = createEnvironmentWorkerSigner({ pool: signerPool, connection: f.connection,
+    workerAddress: f.workerAddress, env: workerEnv(f), allowSigning: true });
+  const results = await Promise.all(Array.from({ length: 6 }, () => signer.signApproved({ attemptId: row.attempt_id })));
+  assert.equal(new Set(results.map(r => r.signature)).size, 1);
+  assert.equal((await owner.query('SELECT count(*)::int n FROM sol_rewards.worker_custody_signatures WHERE attempt_id=$1', [row.attempt_id])).rows[0].n, 1);
+  const rows = (await owner.query('SELECT * FROM sol_rewards.audit_events WHERE aggregate_id=$1 ORDER BY sequence', [`mainnet-beta:${row.source_mint}`])).rows;
+  await verifyAuditPage(rows);
+  const saved = rows.filter(r => r.envelope.eventType === 'worker.custody_saved'); assert.equal(saved.length, 1);
+  assert.equal(saved[0].envelope.serviceVersion, 'sol-rewards/0.5.0');
+  assert.equal(Object.hasOwn(saved[0].envelope, 'signature'), false);
+  assert.equal(JSON.stringify(rows).includes(workerEnv(f).WORKER_WALLET), false);
+});
+
+test('lost custody COMMIT response recovers after restart and expiry with no environment key', async () => {
+  const f = await fixture(), row = await f.prepare();
+  const custody = createEnvironmentWorkerCustody({ pool: lostCommit(signerPool, 'worker_custody_signatures'),
+    workerAddress: f.workerAddress, env: workerEnv(f), allowSigning: true });
+  const signer = createWorkerSigner({ pool: signerPool, connection: f.connection, managedSigner: custody, allowSigning: true });
+  await assert.rejects(signer.signApproved({ attemptId: row.attempt_id }), /FIXTURE_COMMIT_RESPONSE_LOST/);
+  assert.equal((await owner.query('SELECT count(*)::int n FROM sol_rewards.worker_signed_transactions WHERE attempt_id=$1', [row.attempt_id])).rows[0].n, 0);
+  const saved = (await owner.query('SELECT signature FROM sol_rewards.worker_custody_signatures WHERE attempt_id=$1', [row.attempt_id])).rows[0];
+  f.market.state.height = 601;
+  const recovered = createEnvironmentWorkerSigner({ pool: signerPool, connection: f.connection,
+    workerAddress: f.workerAddress, env: {}, allowSigning: false });
+  assert.equal((await recovered.recoverSigned({ attemptId: row.attempt_id })).signature, saved.signature);
+  assert.equal((await approval(row.attempt_id)).reservation_status, 'frozen');
+  assert.equal(f.market.state.sends.length, 0);
+});
+
+test('custody refuses unapproved bytes, a missing intent and a different worker identity', async () => {
+  const f = await fixture(), row = await f.prepare();
+  const custody = createEnvironmentWorkerCustody({ pool: signerPool, workerAddress: f.workerAddress, env: workerEnv(f), allowSigning: true });
+  const identity = custodyIdentity(row), bytes = Buffer.from(row.message_base64, 'base64');
+  await assert.rejects(custody.signMessage(identity, bytes), /WORKER_CUSTODY_APPROVAL_REQUIRED/);
+  await signingIntent(f, row);
+  await assert.rejects(custody.signMessage({ ...identity, workerAddress: web3.Keypair.generate().publicKey.toBase58() }, bytes), /WORKER_WALLET_MISMATCH/);
+  await assert.rejects(custody.signMessage({ ...identity, messageHash: '0'.repeat(64) }, bytes), /UNAPPROVED_WORKER_MESSAGE/);
+  const changed = Buffer.from(bytes); changed[0] ^= 1;
+  await assert.rejects(custody.signMessage(identity, changed), /UNAPPROVED_WORKER_MESSAGE/);
+  assert.equal(await custody.recoverSignature(identity), null);
+  assert.equal((await approval(row.attempt_id)).reservation_status, 'frozen');
+});
+
+test('custody snapshots the identity and message before its first asynchronous check', async () => {
+  const f = await fixture(), row = await f.prepare(); await signingIntent(f, row);
+  const custody = createEnvironmentWorkerCustody({ pool: signerPool, workerAddress: f.workerAddress, env: workerEnv(f), allowSigning: true });
+  const identity = custodyIdentity(row), bytes = Buffer.from(row.message_base64, 'base64');
+  const pending = custody.signMessage(identity, bytes); bytes.fill(0); identity.attemptId = crypto.randomUUID(); identity.messageHash = '0'.repeat(64);
+  const signature = await pending;
+  assert.deepEqual(await custody.recoverSignature(custodyIdentity(row)), signature);
+});
+
+for (const table of ['worker_custody_signatures', 'audit_events', 'outbox_messages']) {
+  test(`custody ${table} write failure releases no signature and leaves the reservation held`, async () => {
+    const f = await fixture(), row = await f.prepare(); await signingIntent(f, row);
+    const custody = createEnvironmentWorkerCustody({ pool: signerPool, workerAddress: f.workerAddress, env: workerEnv(f), allowSigning: true });
+    await owner.query(`CREATE FUNCTION sol_rewards.env_custody_fixture_failure() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'FIXTURE_CUSTODY_STORAGE_FAILURE'; END; $$;
+      CREATE TRIGGER env_custody_fixture_failure BEFORE INSERT ON sol_rewards.${table} FOR EACH ROW EXECUTE FUNCTION sol_rewards.env_custody_fixture_failure()`);
+    try { await assert.rejects(custody.signMessage(custodyIdentity(row), Buffer.from(row.message_base64, 'base64')), /FIXTURE_CUSTODY_STORAGE_FAILURE/); }
+    finally { await owner.query(`DROP TRIGGER env_custody_fixture_failure ON sol_rewards.${table}; DROP FUNCTION sol_rewards.env_custody_fixture_failure()`); }
+    assert.equal(await custody.recoverSignature(custodyIdentity(row)), null);
+    assert.equal((await approval(row.attempt_id)).reservation_status, 'frozen');
+    assert.equal((await approval(row.attempt_id)).outcome, 'signing');
+    assert.equal(f.market.state.sends.length, 0);
+  });
+}
+
+test('custody records are private, immutable and bound by SQL to the signing intent', async () => {
+  const f = await fixture(), row = await f.prepare(); await signingIntent(f, row);
+  for (const pool of [builderPool, deliveryPool, cashPool, reader]) await assert.rejects(pool.query('SELECT * FROM sol_rewards.worker_custody_signatures'), /permission denied/);
+  await assert.rejects(signerPool.query('INSERT INTO sol_rewards.worker_custody_signatures(attempt_id,worker_address,message_hash,signature) VALUES($1,$2,$3,$4)',
+    [row.attempt_id, web3.Keypair.generate().publicKey.toBase58(), row.message_hash, '1'.repeat(64)]), /WORKER_CUSTODY_APPROVAL_REQUIRED/);
+  const custody = createEnvironmentWorkerCustody({ pool: signerPool, workerAddress: f.workerAddress, env: workerEnv(f), allowSigning: true });
+  await custody.signMessage(custodyIdentity(row), Buffer.from(row.message_base64, 'base64'));
+  await assert.rejects(signerPool.query('DELETE FROM sol_rewards.worker_custody_signatures WHERE attempt_id=$1', [row.attempt_id]), /permission denied/);
+  await assert.rejects(owner.query('UPDATE sol_rewards.worker_custody_signatures SET message_hash=$2 WHERE attempt_id=$1', [row.attempt_id, '0'.repeat(64)]), /SOL_REWARDS_HISTORY_IS_APPEND_ONLY/);
+});
+
+test('a corrupted custody signature is held instead of being recovered or replaced', async () => {
+  const f = await fixture(), row = await f.prepare(); await signingIntent(f, row);
+  await owner.query('INSERT INTO sol_rewards.worker_custody_signatures(attempt_id,worker_address,message_hash,signature) VALUES($1,$2,$3,$4)',
+    [row.attempt_id, f.workerAddress, row.message_hash, '1'.repeat(64)]);
+  const custody = createEnvironmentWorkerCustody({ pool: signerPool, workerAddress: f.workerAddress, env: workerEnv(f), allowSigning: true });
+  await assert.rejects(custody.recoverSignature(custodyIdentity(row)), /WORKER_CUSTODY_CORRUPTED/);
+  await assert.rejects(custody.signMessage(custodyIdentity(row), Buffer.from(row.message_base64, 'base64')), /WORKER_CUSTODY_CORRUPTED/);
+  assert.equal((await approval(row.attempt_id)).reservation_status, 'frozen');
 });

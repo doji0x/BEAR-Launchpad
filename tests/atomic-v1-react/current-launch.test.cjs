@@ -133,6 +133,8 @@ for (const route of ['/launch-coin', '/launch', '/atomic-v1']) {
     assert.equal(h.button().props.disabled, true);
     assert.match(h.text(), /Launches paused/);
     assert.match(h.text(), /10% treasury, 15% official-coin buy and burn, 74% launched-coin buy and burn, and 1%/);
+    assert.match(h.text(), /New coins pair with SOL/);
+    assert.doesNotMatch(h.text(), /80%/);
     await act(async () => { await h.submit(); await h.submit(); });
     assert.match(h.state().error, /paused/);
     assert.deepEqual(h.reads.map(row => row.action), ['options']);
