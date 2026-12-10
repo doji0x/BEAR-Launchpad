@@ -1,5 +1,7 @@
 # P4 reward-to-cash verification and shared worker reservations
 
+Historical milestone record. The [P5 handoff](p5-implementation.md) supersedes the implementation gaps below and records completed historical attribution and signed execution.
+
 December 10, 2026 (America/Los_Angeles). Implemented on `feat/sol-rewards-locking-observability`, following the [compatibility and reassessment work](p4-reassessment-and-compatibility.md). This increment adds a finalized native-SOL history ledger, reward-to-cash bindings and unsigned reservations. Every reservation reports `executable: false`. It does not submit transactions, migrate production infrastructure or enable the launchpad.
 
 The agreed policy remains exactly 10% treasury / 90% worker. Qualified worker receipts are allocated cumulatively using 15/90 for official-token purchases, 74/90 for source-token purchases and 1/90 for operations. Both purchased tokens must eventually be burned. The official mint, production worker, custody and operating limits remain unset. Pump's locked recipients do not enforce downstream worker spending; the restricted executor and burn verification are still required.

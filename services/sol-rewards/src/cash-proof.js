@@ -36,16 +36,16 @@ export async function verifyCashTransaction(connection, { workerAddress, signatu
   requireValue(PublicKey.isOnCurve(new PublicKey(workerAddress).toBytes()), 'INVALID_CASH_ACCOUNT');
   requireValue(await connection.getGenesisHash() === MAINNET_GENESIS, 'WRONG_CLUSTER');
   const tx = await connection.getTransaction(signature, { commitment: 'finalized',maxSupportedTransactionVersion: 0 });
-  requireValue(tx?.meta && Object.hasOwn(tx.meta,'err') && (tx.meta.err === null || typeof tx.meta.err === 'object') &&
+  requireValue(tx?.meta && Object.hasOwn(tx.meta,'err') && (tx.meta.err === null || typeof tx.meta.err === 'object' || typeof tx.meta.err === 'string' && tx.meta.err.length <= 256) &&
     [0,'legacy'].includes(tx.version) && Number.isSafeInteger(tx.slot) && tx.slot.toString() === slot && tx.transaction.signatures[0] === signature, 'FINALIZED_HISTORY_UNAVAILABLE');
   const signed = new VersionedTransaction(tx.transaction.message);
   signed.signatures = tx.transaction.signatures.map(s => bs58.decode(s)); await verifyTransactionSignatures(signed);
   const message = signed.message, keys = message.getAccountKeys({ accountKeysFromLookups: tx.meta.loadedAddresses ?? { writable: [],readonly: [] } });
   const all = keys.keySegments().flat().map(k => k.toBase58()), index = all.indexOf(workerAddress);
   requireValue(index >= 0 && all.filter(a => a === workerAddress).length === 1 && tx.meta.preBalances?.length === all.length && tx.meta.postBalances?.length === all.length, 'CASH_BALANCE_HISTORY_REQUIRED');
-  // This reservation-only release has no approved spending transport. A worker
-  // signature, even with zero net loss or a failed transaction, needs the future
-  // signed-attempt/fee-settlement verifier. Never hide it with an offset deposit.
+  // The credit-only verifier cannot authorize a worker signature. The observer
+  // routes that case to exact persisted-attempt settlement, including failed
+  // transactions and offsetting credits. Unknown signatures still stop history.
   requireValue(!message.staticAccountKeys.slice(0,message.header.numRequiredSignatures).some(k => k.toBase58() === workerAddress), 'UNRECONCILED_WORKER_SIGNATURE');
   const before = exactBalance(tx.meta.preBalances[index]), after = exactBalance(tx.meta.postBalances[index]);
   requireValue(after >= before && (tx.meta.err === null || after === before), 'UNRECONCILED_CASH_DEBIT');

@@ -4,7 +4,7 @@ import { requireValue, RewardError } from '../../../base44/shared/solRewards/pri
 // Bound RPC time even when a reservation holds the shared wallet's row lock.
 export function boundedCashRpc(connection, milliseconds = 10000) {
   requireValue(Number.isSafeInteger(milliseconds) && milliseconds > 0 && milliseconds <= 10000,'INVALID_RPC_DEADLINE');
-  return Object.fromEntries(['getGenesisHash','getSignaturesForAddress','getTransaction','getAccountInfoAndContext','getMultipleAccountsInfoAndContext'].map(method => [method,async (...args) => {
+  return Object.fromEntries(['getGenesisHash','getSlot','getSignaturesForAddress','getTransaction','getAccountInfoAndContext','getMultipleAccountsInfoAndContext','getBlock','getMinimumBalanceForRentExemption','getLatestBlockhashAndContext','getBlockHeight','isBlockhashValid','getFeeForMessage','simulateTransaction','getSignatureStatuses'].map(method => [method,async (...args) => {
     requireValue(typeof connection[method] === 'function','CASH_RPC_METHOD_REQUIRED');
     let timer;
     try {

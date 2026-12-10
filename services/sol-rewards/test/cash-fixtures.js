@@ -45,6 +45,7 @@ export async function cashFixture({ owner,indexerPool,cashPool,reserverPool,coun
       return { ...result,context: { slot: state.bankSlot } };
     },
     getTransaction: async signature => state.missing ? null : transactions.get(signature) ?? null,
+    getBlock: async slot => ({ blockhash,signatures:[...transactions.values()].filter(t=>t.slot===slot).map(t=>t.transaction.signatures[0]) }),
     getSignaturesForAddress: async (address,options,commitment) => {
       if (commitment !== 'finalized') throw new Error('FIXTURE_UNFINALIZED');
       const source=sources.find(s => pump.feeSharingConfigPda(key(s.intent.sourceMint)).equals(address));

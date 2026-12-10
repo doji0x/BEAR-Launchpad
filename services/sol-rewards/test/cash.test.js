@@ -6,18 +6,24 @@ import { cashFixture, transferFixture } from './cash-fixtures.js';
 import { createCashIndexer } from '../src/cash-indexer.js';
 import { createCashReservations } from '../src/cash-reservations.js';
 import { verifyAuditPage } from '../src/journal.js';
-let admin,owner,indexerPool,cashPool,reserverPool,reader,options;
+import { createFeeHistory } from '../src/fee-history.js';
+import { createHistoricalCash } from '../src/historical-cash.js';
+import { historyTransaction } from './history-fixtures.js';
+import { feeHistoryAccounts } from '../src/fee-history-proof.js';
+import { blockhash } from './launch-fixtures.js';
+let admin,owner,indexerPool,cashPool,reserverPool,historianPool,reader,options;
 before(async () => {
   options=JSON.parse(process.env.BULLPAD_TEST_DATABASE_CONFIG); assert.equal(options.host,'127.0.0.1');
   admin=new pg.Pool(options); await admin.query('CREATE DATABASE bullpad_shared_cash'); options={ ...options,database: 'bullpad_shared_cash' }; owner=new pg.Pool(options);
-  for (const file of ['001_foundation.sql','002_launch_evidence.sql','003_mint_custody.sql','004_reward_history.sql','005_funding_qualification.sql','006_funding_reassessment.sql','007_shared_cash.sql']) await owner.query(await readFile(new URL(`../migrations/${file}`,import.meta.url),'utf8'));
-  for (const role of ['sol_rewards_writer','sol_rewards_reader','sol_rewards_receipt_indexer','sol_rewards_funding_reviewer','sol_rewards_cash_reconciler','sol_rewards_cash_reserver']) if (!(await admin.query('SELECT 1 FROM pg_roles WHERE rolname=$1',[role])).rowCount) await admin.query(`CREATE ROLE ${role} NOLOGIN`);
-  for (const file of ['worker-grants.sql','receipt-grants.sql','funding-grants.sql','reassessment-grants.sql','cash-grants.sql']) await owner.query(await readFile(new URL(`../migrations/${file}`,import.meta.url),'utf8'));
+  for (const file of ['001_foundation.sql','002_launch_evidence.sql','003_mint_custody.sql','004_reward_history.sql','005_funding_qualification.sql','006_funding_reassessment.sql','007_shared_cash.sql','008_fee_attribution.sql','009_worker_execution.sql']) await owner.query(await readFile(new URL(`../migrations/${file}`,import.meta.url),'utf8'));
+  for (const role of ['sol_rewards_writer','sol_rewards_reader','sol_rewards_receipt_indexer','sol_rewards_funding_reviewer','sol_rewards_cash_reconciler','sol_rewards_cash_reserver','sol_rewards_fee_historian','sol_rewards_worker_builder','sol_rewards_worker_signer','sol_rewards_worker_delivery']) if (!(await admin.query('SELECT 1 FROM pg_roles WHERE rolname=$1',[role])).rowCount) await admin.query(`CREATE ROLE ${role} NOLOGIN`);
+  for (const file of ['worker-grants.sql','receipt-grants.sql','funding-grants.sql','reassessment-grants.sql','cash-grants.sql','history-grants.sql','execution-grants.sql']) await owner.query(await readFile(new URL(`../migrations/${file}`,import.meta.url),'utf8'));
   indexerPool=new pg.Pool({ ...options,options: '-c role=sol_rewards_receipt_indexer' });
   cashPool=new pg.Pool({ ...options,options: '-c role=sol_rewards_cash_reconciler' });
   reserverPool=new pg.Pool({ ...options,options: '-c role=sol_rewards_cash_reserver' }); reader=new pg.Pool({ ...options,options: '-c role=sol_rewards_reader' });
+  historianPool=new pg.Pool({...options,options:'-c role=sol_rewards_fee_historian'});
 });
-after(async () => { await Promise.all([owner?.end(),indexerPool?.end(),cashPool?.end(),reserverPool?.end(),reader?.end()]); if (admin) { await admin.query('DROP DATABASE bullpad_shared_cash'); await admin.end(); } });
+after(async () => { await Promise.all([owner?.end(),indexerPool?.end(),cashPool?.end(),reserverPool?.end(),historianPool?.end(),reader?.end()]); if (admin) { await admin.query('DROP DATABASE bullpad_shared_cash'); await admin.end(); } });
 const fixture=options => cashFixture({ owner,indexerPool,cashPool,reserverPool,...options });
 const cursor=async f => (await owner.query('SELECT * FROM sol_rewards.cash_cursors WHERE worker_address=$1',[f.workerAddress])).rows[0];
 const reservations=async f => (await owner.query('SELECT * FROM sol_rewards.cash_reservations WHERE worker_address=$1',[f.workerAddress])).rows;
@@ -115,6 +121,11 @@ test('same-slot pages and concurrent observers preserve each balance transition 
   await f.finishCash(1);
   const rows=(await owner.query('SELECT * FROM sol_rewards.cash_transactions WHERE worker_address=$1',[f.workerAddress])).rows;
   assert.equal(rows.length,3); assert.equal((await cursor(f)).balance_lamports,'100018000');
+});
+test('cash replay uses finalized block order when same-slot signature pages are ambiguous',async()=>{
+  const f=await fixture();f.sources[1].tx.slot=200;f.addSeed();f.addRewards();
+  [f.state.history[0],f.state.history[1]]=[f.state.history[1],f.state.history[0]];
+  await f.finishCash(1);assert.equal((await cursor(f)).balance_lamports,'100018000');
 });
 
 test('stale balances, unseen signatures and changed locks prevent a new reservation',async () => {
@@ -246,4 +257,71 @@ test('reservation denials retain a bounded reason and roll back every budget cha
   await verifyAuditPage(rows); const event=rows.at(-1).envelope;
   assert.equal(event.eventType,'cash.reservation_rejected'); assert.equal(event.reservationId,request.reservationId);
   assert.equal(event.verificationReason,'INSUFFICIENT_QUALIFIED_BUDGET'); assert.equal(event.retryClass,'review_state');
+});
+
+function historyRpc(f) {
+  f.connection.getSlot=async()=>f.state.bankSlot;
+  f.connection.getMinimumBalanceForRentExemption=async()=>0;
+  f.connection.getBlock=async slot=>({blockhash,signatures:[...f.state.transactions.values()].filter(t=>t.slot===slot).map(t=>t.transaction.signatures[0])});
+  f.connection.getSignaturesForAddress=async(address,options)=>{
+    const list=[...f.state.transactions.values()].filter(tx=>tx.transaction.message.getAccountKeys({accountKeysFromLookups:tx.meta.loadedAddresses}).keySegments().flat().some(k=>k.equals(address)))
+      .sort((a,b)=>b.slot-a.slot).map(tx=>({signature:tx.transaction.signatures[0],slot:tx.slot,err:tx.meta.err,confirmationStatus:'finalized'}));
+    const source=f.sources.find(s=>s.launchSignature===options.before);
+    if(source)return [];
+    // The existing reward indexer requires its verified launch checkpoint.
+    const found=f.sources.find(s=>feeHistoryAccounts(s.intent.sourceMint).config===address.toBase58());
+    if(found)list.push({signature:found.launchSignature,slot:100,err:null,confirmationStatus:'finalized'});
+    const start=options.before?list.findIndex(i=>i.signature===options.before)+1:0;return list.slice(start,start+options.limit);
+  };
+  return createFeeHistory({pool:historianPool,connection:f.connection});
+}
+async function finishHistory(history,sourceMint,pageSize=100) {
+  for(let i=0;i<100;i++){const r=await history.step({sourceMint,pageSize});if(r.status==='caught_up')return;if(r.status==='waiting')throw new Error(r.code);}
+  throw new Error('FIXTURE_HISTORY_STALLED');
+}
+test('historical certification and cash binding cannot duplicate an existing atomic certificate',async()=>{
+  const f=await fixture({count:1});await f.ready();const history=historyRpc(f),sourceMint=f.sources[0].intent.sourceMint;
+  await history.open({sourceMint});await finishHistory(history,sourceMint,1);
+  const cash=createHistoricalCash({pool:cashPool,connection:f.connection});
+  assert.equal((await cash.bind({receiptId:f.sources[0].receiptId})).status,'bound');
+  assert.equal((await cash.bind({receiptId:f.sources[0].receiptId})).status,'duplicate');
+  const verified=(await owner.query('SELECT * FROM sol_rewards.cash_verified_qualified WHERE source_mint=$1',[sourceMint])).rows;
+  assert.equal(verified.length,1);assert.equal(verified[0].qualified_worker_lamports,'9000');
+  await assert.rejects(f.reserver.reserve(f.reservation(0,{principalLamports:'7401'})),/INSUFFICIENT_QUALIFIED_BUDGET/);
+});
+test('a prior standalone sweep qualifies its later held payout through durable historical evidence',async()=>{
+  const f=await fixture({count:1}),source=f.sources[0],a=feeHistoryAccounts(source.intent.sourceMint);
+  const sweep=historyTransaction(source,[0,1],{post:{[a.vault]:10000n}});
+  const payout=historyTransaction(source,[0,2],{slot:201,pre:{[a.vault]:10000n},post:{[a.vault]:0n}});
+  f.addSeed();f.state.transactions.set(sweep.transaction.signatures[0],sweep);f.add(payout,9000n);source.tx=payout;source.signature=payout.transaction.signatures[0];
+  payout.meta.postBalances[payout.transaction.message.getAccountKeys().keySegments().flat().findIndex(k=>k.toBase58()===a.vault)]=0;
+  const history=historyRpc(f);await f.indexRewards();await f.finishCash();
+  await f.credits.recordOperatingSeed({workerAddress:f.workerAddress,signature:f.seed.signature,requestId:crypto.randomUUID()});
+  await assert.rejects(f.credits.bindReward({receiptId:source.receiptId}),/CASH_FUNDING_UNQUALIFIED/);
+  await history.open({sourceMint:source.intent.sourceMint});await finishHistory(history,source.intent.sourceMint,1);
+  await createHistoricalCash({pool:cashPool,connection:f.connection}).bind({receiptId:source.receiptId});
+  assert.equal((await f.reserver.reserve(f.reservation())).status,'reserved');
+  const status=(await reader.query('SELECT * FROM sol_rewards.public_historical_funding WHERE source_mint=$1',[source.intent.sourceMint])).rows[0];
+  assert.equal(status.qualified_worker_lamports,'9000');assert.equal(status.held_worker_lamports,'0');
+});
+test('historical workers resume paginated scans, fence concurrent writers and stop on missing block order',async()=>{
+  const f=await fixture({count:1});await f.ready();const history=historyRpc(f),sourceMint=f.sources[0].intent.sourceMint;
+  await history.open({sourceMint});await Promise.all(Array.from({length:5},()=>history.step({sourceMint,pageSize:1})));
+  const restarted=createFeeHistory({pool:historianPool,connection:f.connection});
+  f.connection.getBlock=async()=>null;
+  let result;for(let i=0;i<10;i++){result=await restarted.step({sourceMint,pageSize:1});if(result.status==='waiting')break;}
+  assert.equal(result.code,'FEE_BLOCK_ORDER_REQUIRED');
+  assert.equal((await owner.query('SELECT count(*)::int AS n FROM sol_rewards.fee_history_steps WHERE source_mint=$1',[sourceMint])).rows[0].n,0);
+  historyRpc(f);await finishHistory(restarted,sourceMint,1);
+  await assert.rejects(historianPool.query('SELECT * FROM sol_rewards.mint_inventory'),/permission denied/);
+  await assert.rejects(historianPool.query('UPDATE sol_rewards.cash_cursors SET revision=0'),/permission denied/);
+});
+test('historical scans use one finalized watermark across all three address streams',async()=>{
+  const f=await fixture({count:1});await f.ready();const history=historyRpc(f),sourceMint=f.sources[0].intent.sourceMint;
+  await history.open({sourceMint});
+  const later=await f.addReward(0,{curveFee:5000n});later.tx.slot=501;f.state.bankSlot=501;
+  await f.indexRewards();await finishHistory(history,sourceMint,1);
+  assert.equal((await owner.query('SELECT count(*)::int n FROM sol_rewards.fee_history_steps WHERE source_mint=$1 AND signature=$2',[sourceMint,later.signature])).rows[0].n,0);
+  await finishHistory(history,sourceMint,1);
+  assert.equal((await owner.query('SELECT count(*)::int n FROM sol_rewards.fee_history_steps WHERE source_mint=$1 AND signature=$2',[sourceMint,later.signature])).rows[0].n,1);
 });

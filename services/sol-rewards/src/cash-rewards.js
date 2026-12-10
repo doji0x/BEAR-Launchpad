@@ -1,7 +1,8 @@
+import { verifyObservedCash } from './worker-settlement.js';
 import { address, canonicalJson, requireValue, sha256, signature as checkSignature, uuid } from '../../../base44/shared/solRewards/primitives.js';
 import { transaction } from './database.js';
 import { cashAudit, cashControlsHash, cashRow, cashSource, lockCash } from './cash-common.js';
-import { verifyCashTransaction, verifyOperatingSeed } from './cash-proof.js';
+import { verifyOperatingSeed } from './cash-proof.js';
 import { verifyRewardTransaction } from './reward-proof.js';
 import { boundedCashRpc } from './cash-rpc.js';
 
@@ -20,7 +21,7 @@ export function createCashCredits({ pool,connection }) {
       if (bound) { requireValue(bound.proof_hash === receipt.evidence_hash && bound.funding_assessment_hash === receipt.assessment_hash,'CASH_RECEIPT_CONFLICT'); return { status: 'duplicate' }; }
       const worker=await cashRow(pool,receipt.recipient), source=await cashSource(pool,receipt.source_mint);
       requireValue(worker.controls_hash === await cashControlsHash(source.manifest),'CASH_WORKER_POLICY_CONFLICT');
-      const cash=await verifyCashTransaction(connection,{ workerAddress: receipt.recipient,signature: receipt.signature,slot: receipt.finalized_slot });
+      const cash=await verifyObservedCash(pool,connection,{ workerAddress: receipt.recipient,signature: receipt.signature,slot: receipt.finalized_slot });
       requireValue(cash.evidenceHash === receipt.cash_hash,'CASH_TRANSACTION_CONFLICT');
       const verified=await verifyRewardTransaction({ connection,intent: source.intent,policy: source.manifest,programPins: source.program_pins,
         launchSignature: source.launch_signature,launchSlot: source.launch_slot,signature: receipt.signature,expectedSlot: receipt.finalized_slot });

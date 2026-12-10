@@ -45,10 +45,8 @@ export function createCashReservations({ pool,connection }) {
         // Bindings can arrive out of receipt order. Recompute cumulative integer
         // budgets from only bound certificates; summing old per-receipt deltas
         // could release rounding carry belonging to an unbound receipt.
-        const { rows: qualified }=await client.query(`SELECT r.source_mint,sum(f.qualified_worker_lamports)::text AS total
-          FROM sol_rewards.funding_certificates f JOIN sol_rewards.cash_receipt_bindings b USING(receipt_id)
-          JOIN sol_rewards.receipts r USING(receipt_id) WHERE b.worker_address=$1 AND f.assessment_hash=b.funding_assessment_hash
-          GROUP BY r.source_mint`,[worker.worker_address]);
+        const { rows: qualified }=await client.query(`SELECT source_mint,sum(qualified_worker_lamports)::text AS total
+          FROM sol_rewards.cash_verified_qualified WHERE worker_address=$1 GROUP BY source_mint`,[worker.worker_address]);
         let eligible=0n,ops=0n,backed=0n;
         for (const coin of qualified) {
           const budget=entitlements(coin.total);
@@ -63,17 +61,23 @@ export function createCashReservations({ pool,connection }) {
           coalesce(sum(r.fee_ceiling_lamports+r.rent_ceiling_lamports),0)::text AS operations,
           coalesce(sum(r.principal_lamports+r.fee_ceiling_lamports+r.rent_ceiling_lamports),0)::text AS cash
           FROM sol_rewards.cash_reservations r JOIN sol_rewards.cash_reservation_state s USING(reservation_id)
-          WHERE r.worker_address=$1 AND s.status<>'cancelled'`,[worker.worker_address,input.sourceMint,input.purpose]);
-        requireValue(principal+BigInt(reserved.principal) <= eligible,'INSUFFICIENT_QUALIFIED_BUDGET');
-        requireValue(fee+rent+BigInt(reserved.operations)+BigInt(policy.operatingFloorLamports) <= seeds+ops,'INSUFFICIENT_OPERATING_RESERVE');
+          WHERE r.worker_address=$1 AND s.status IN ('reserved','frozen')`,[worker.worker_address,input.sourceMint,input.purpose]);
+        const { rows: [spent] }=await client.query(`SELECT
+          coalesce(sum(principal_lamports) FILTER(WHERE source_mint=$2 AND purpose=$3),0)::text AS source_principal,
+          coalesce(sum(principal_lamports),0)::text AS principal,
+          coalesce(sum(fee_lamports+rent_lamports),0)::text AS operations,
+          coalesce(sum(principal_lamports+fee_lamports+rent_lamports) FILTER(WHERE settled_at>clock_timestamp()-interval '24 hours'),0)::text AS recent
+          FROM sol_rewards.worker_settlements WHERE worker_address=$1`,[worker.worker_address,input.sourceMint,input.purpose]);
+        requireValue(principal+BigInt(reserved.principal)+BigInt(spent.source_principal) <= eligible,'INSUFFICIENT_QUALIFIED_BUDGET');
+        requireValue(fee+rent+BigInt(reserved.operations)+BigInt(spent.operations)+BigInt(policy.operatingFloorLamports) <= seeds+ops,'INSUFFICIENT_OPERATING_RESERVE');
         // Every unresolved reservation can still consume today's wallet budget,
         // including ones created before midnight. No lease or date releases it.
-        requireValue(allIn+BigInt(reserved.cash) <= BigInt(policy.maximumDailySpendLamports),'DAILY_SPEND_LIMIT');
-        const protectedLamports=BigInt(cash.balanceLamports)-backed-seeds;
+        requireValue(allIn+BigInt(reserved.cash)+BigInt(spent.recent) <= BigInt(policy.maximumDailySpendLamports),'DAILY_SPEND_LIMIT');
+        const protectedLamports=BigInt(cash.balanceLamports)-backed-seeds+BigInt(spent.principal)+BigInt(spent.operations);
         requireValue(protectedLamports >= 0n && BigInt(cash.balanceLamports)-protectedLamports-BigInt(reserved.cash)-allIn >= BigInt(policy.operatingFloorLamports),'INSUFFICIENT_SHARED_CASH');
         const snapshot={ schemaVersion: 1,workerAddress: worker.worker_address,slot: cash.slot,balanceLamports: cash.balanceLamports,
           checkpointSignature: cursor.checkpoint_signature,cursorRevision: cursor.revision,lockStateHash: locked.proof.stateHash,deploymentHash: locked.proof.deploymentHash,
-          eligibleLamports: eligible.toString(),operationsLamports: ops.toString(),seedLamports: seeds.toString(),protectedLamports: protectedLamports.toString(),reserved,executable: false };
+          eligibleLamports: eligible.toString(),operationsLamports: ops.toString(),seedLamports: seeds.toString(),protectedLamports: protectedLamports.toString(),reserved,spent,executable: false };
         const snapshotHash=await sha256(canonicalJson(snapshot));
         await client.query(`INSERT INTO sol_rewards.cash_reservations(reservation_id,worker_address,source_mint,policy_hash,purpose,principal_lamports,fee_ceiling_lamports,rent_ceiling_lamports,target_mint,request_hash,snapshot_hash,snapshot)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,[input.reservationId,worker.worker_address,input.sourceMint,source.policy_hash,input.purpose,input.principalLamports,input.feeCeilingLamports,input.rentCeilingLamports,target,requestHash,snapshotHash,snapshot]);

@@ -3,13 +3,15 @@ import { address, canonicalJson, requireValue, RewardError, sha256, signature as
 import { verificationFailure } from '../../../base44/shared/solRewards/verificationFailure.js';
 import { transaction } from './database.js';
 import { cashAudit, cashControlsHash, cashRow, cashSource, lockCash } from './cash-common.js';
-import { proveCashOpening, verifyCashTransaction } from './cash-proof.js';
+import { proveCashOpening } from './cash-proof.js';
 import { MAINNET_GENESIS } from './launch.js';
 import { boundedCashRpc } from './cash-rpc.js';
 
-const pending = `SELECT i.* FROM sol_rewards.cash_history_items i WHERE scan_id=$1 AND NOT EXISTS
-  (SELECT 1 FROM sol_rewards.cash_transactions t WHERE t.worker_address=i.worker_address AND t.signature=i.signature)
-  ORDER BY ordinal DESC LIMIT 1`;
+import { verifyObservedCash,recordWorkerSettlement } from './worker-settlement.js';
+
+const unapplied = `SELECT i.* FROM sol_rewards.cash_history_items i WHERE scan_id=$1 AND NOT EXISTS
+  (SELECT 1 FROM sol_rewards.cash_transactions t WHERE t.worker_address=i.worker_address AND t.signature=i.signature)`;
+const pending=`${unapplied} ORDER BY finalized_slot,ordinal DESC LIMIT 1`;
 
 export function createCashIndexer({ pool,connection }) {
   connection=boundedCashRpc(connection);
@@ -82,18 +84,25 @@ export function createCashIndexer({ pool,connection }) {
             return { status: found ? 'history_ready' : 'page_saved',advanced: true };
           });
         }
-        const { rows: [item] } = await pool.query(pending,[worker.scan_id]);
+        let { rows: [item] } = await pool.query(pending,[worker.scan_id]);
         if (!item) return await transaction(pool,async client => { await lockCash(client,workerAddress,worker.revision); requireValue(false,'CASH_PENDING_ITEM_REQUIRED'); });
         let proof;
         try {
-          proof=await verifyCashTransaction(connection,{ workerAddress,signature: item.signature,slot: item.finalized_slot });
+          const {rows:peers}=await pool.query(`${unapplied} AND finalized_slot=$2`,[worker.scan_id,item.finalized_slot]);
+          if(peers.length>1){
+            const block=await connection.getBlock(Number(item.finalized_slot),{commitment:'finalized',transactionDetails:'signatures',rewards:false,maxSupportedTransactionVersion:0});
+            requireValue(Array.isArray(block?.signatures)&&block.signatures.length<=100000&&new Set(block.signatures).size===block.signatures.length&&peers.every(p=>block.signatures.includes(p.signature)),'CASH_BLOCK_ORDER_REQUIRED');
+            item=peers.sort((a,b)=>block.signatures.indexOf(a.signature)-block.signatures.indexOf(b.signature))[0];
+          }
+          proof=await verifyObservedCash(pool,connection,{ workerAddress,signature: item.signature,slot: item.finalized_slot });
           requireValue(proof.evidence.failed === item.listed_failed,'HISTORY_STATUS_CONFLICT');
           requireValue(proof.evidence.preLamports === worker.balance_lamports,'CASH_HISTORY_DISCONTINUITY');
         } catch(error) { return await waiting(error); }
         return await transaction(pool,async client => {
           await lockCash(client,workerAddress,worker.revision); const e=proof.evidence;
-          await client.query(`INSERT INTO sol_rewards.cash_transactions(worker_address,signature,finalized_slot,message_hash,pre_lamports,post_lamports,credit_lamports,evidence_hash,evidence)
-            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,[workerAddress,e.signature,e.slot,e.messageHash,e.preLamports,e.postLamports,e.creditLamports,proof.evidenceHash,e]);
+          await client.query(`INSERT INTO sol_rewards.cash_transactions(worker_address,signature,finalized_slot,message_hash,pre_lamports,post_lamports,credit_lamports,evidence_hash,evidence,debit_lamports)
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,[workerAddress,e.signature,e.slot,e.messageHash,e.preLamports,e.postLamports,e.creditLamports,proof.evidenceHash,e,e.debitLamports??'0']);
+          await recordWorkerSettlement(client,proof,correlationId);
           await cashAudit(client,worker,'cash.transaction_verified',{ signature: e.signature,slot: e.slot,amountLamports: e.creditLamports,evidenceHash: proof.evidenceHash },correlationId);
           const remaining=await client.query(pending,[worker.scan_id]);
           if (remaining.rowCount) await client.query('UPDATE sol_rewards.cash_cursors SET balance_lamports=$2,revision=revision+1 WHERE worker_address=$1',[workerAddress,e.postLamports]);

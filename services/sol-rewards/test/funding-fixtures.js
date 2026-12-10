@@ -51,6 +51,6 @@ export async function fundingFixture({ curveFee = 10000n,poolFee = 0n,graduated 
   refreshLogs();
   const signature=tx.transaction.signatures[0],connection={ ...snapshot.connection,getTransaction: async () => tx,
     getMultipleAccountsInfoAndContext: async keys => ({ ...await snapshot.connection.getMultipleAccountsInfoAndContext(keys),context: { slot: 500 } }) };
-  return { ...f,snapshot,tx,signature,connection,refreshLogs,payoutIndex,
+  return { ...f,snapshot,tx,signature,connection,refreshLogs,payoutIndex,payer,
     args: { ...f.args,connection,signature } };
 }

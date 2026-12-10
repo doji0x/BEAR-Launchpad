@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { auditEvent, chainEvent, emitOperationalEvent, publicFailure } from '../../../base44/shared/solRewards/audit.js';
 import { verifyAuditPage } from '../src/journal.js';
-import { mint } from './fixtures.js';
+import { mint,publicKey } from './fixtures.js';
 import { auditEvent as legacyEvent } from '../../../base44/shared/solRewards/audit-v1.js';
 import { verificationFailure } from '../../../base44/shared/solRewards/verificationFailure.js';
 import { RewardError } from '../../../base44/shared/solRewards/primitives.js';
@@ -46,7 +46,7 @@ test('frozen v1 and current v2 events verify in the same chain after a writer up
     rows.push({ event_id: event.eventId, aggregate_id: aggregate, sequence: String(i+1), event_hash: eventHash, envelope }); previous = eventHash;
   }
   assert.equal(rows[0].envelope.serviceVersion, 'sol-rewards-foundation/0.1.0');
-  assert.equal(rows[1].envelope.serviceVersion, 'sol-rewards/0.3.0');
+  assert.equal(rows[1].envelope.serviceVersion, 'sol-rewards/0.4.0');
   emitOperationalEvent({ ...auditEvent('auth.denied',{ route: 'publicPumpLaunch',reasonCode: 'ADMIN_REQUIRED' },context()),serviceVersion: 'sol-rewards/0.2.0' },() => {});
   assert.deepEqual(await verifyAuditPage(rows), { sequence: '4', eventHash: previous });
   for (const event of rows.map(r => r.envelope)) {
@@ -69,4 +69,6 @@ test('waiting diagnostics preserve bounded reasons and reject mismatched retry c
     assert.equal(JSON.stringify(verificationFailure(error)).includes('SECRET'), false);
   }
   assert.deepEqual(verificationFailure(new Error('SECRET'), { rpcOnly: true }), { verificationReason: 'RPC_READ_FAILED', retryClass: 'retry_rpc' });
+  const observation=auditEvent('worker.observed',{sourceMint:mint(0),policyHash:'a'.repeat(64),workerAddress:publicKey('worker'),attemptId:crypto.randomUUID(),observationCode:'SEND_UNKNOWN',attemptCount:'1',leaseEpoch:'1'},context());
+  assert.equal(observation.severity,'WARN');assert.equal(observation.outcome,'unavailable');emitOperationalEvent(observation,()=>{});
 });

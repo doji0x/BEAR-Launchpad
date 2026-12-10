@@ -1,5 +1,8 @@
 # Logging, audit evidence and recovery
 
+Implementation update: [P5](p5-implementation.md) now supplies durable worker attempt/settlement events under writer 0.4.0. Its exact-output buy and BurnChecked share one transaction; the separate burn-pending states below remain a design reference for future routes, not states used by this executor. External export, independent archival checkpoints, alerts and restore acceptance are still required.
+
+
 Status: implementation contract for the SOL reward engine. The durable journal/outbox, frozen v1 validation, schema v2 diagnostics and held-receipt recovery events are implemented; see the [current handoff](p4-reassessment-and-compatibility.md). External exporters, independent checkpoints, operational alerts and restore drills remain open. Event families below also include planned purchase/burn and cash controls; their presence in this design does not mean those transitions are implemented.
 
 ## Three separate data products

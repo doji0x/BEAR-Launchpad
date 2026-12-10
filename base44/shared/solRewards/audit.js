@@ -5,9 +5,21 @@ export { chainEvent, publicFailure } from './audit-v1.js';
 
 // v1 is frozen in audit-v1.js. A writer release is independent of its schema:
 // add reviewed writer identities here without invalidating historical records.
-const writerVersion = 'sol-rewards/0.3.0';
-const schema2Writers = Object.freeze(['sol-rewards/0.2.0','sol-rewards/0.3.0']);
+const writerVersion = 'sol-rewards/0.4.0';
+const schema2Writers = Object.freeze(['sol-rewards/0.2.0','sol-rewards/0.3.0','sol-rewards/0.4.0']);
 const cashEvents = Object.freeze({
+  'worker.waiting': ['attemptId','stage','verificationReason','retryClass'],
+  'worker.prepared': ['attemptId','reservationId','messageHash','evidenceHash'],
+  'worker.signing': ['attemptId','messageHash'],
+  'worker.signed': ['attemptId','signature','messageHash','evidenceHash'],
+  'worker.observed': ['attemptId','observationCode','attemptCount','leaseEpoch'],
+  'worker.settled': ['attemptId','reservationId','evidenceHash','amountLamports','feeLamports','rentLamports','settlementOutcome','burnedUnits'],
+  'history_fee.opened': ['slot','evidenceHash'],
+  'history_fee.page_saved': ['scanId','itemCount','pageHash'],
+  'history_fee.applied': ['signature','slot','evidenceHash'],
+  'history_fee.qualified': ['receiptId','amountLamports','evidenceHash'],
+  'history_fee.waiting': ['verificationReason','retryClass'],
+  'cash.history_bound': ['receiptId','signature','amountLamports','evidenceHash'],
   'cash.opened': ['slot','evidenceHash'],
   'cash.page_saved': ['scanId','itemCount','pageHash'],
   'cash.transaction_verified': ['signature','slot','amountLamports','evidenceHash'],
@@ -24,13 +36,18 @@ function cashEvent(type,fields,context) {
   exactKeys(fields,['sourceMint','policyHash','workerAddress',...cashEvents[type]]);
   address(fields.workerAddress);
   const validators={ slot: atomic,evidenceHash: hashValue,scanId: uuid,itemCount: atomic,pageHash: hashValue,signature,amountLamports: atomic,
+    stage: value => requireValue(['prepare','sign','recover','delivery','expire','abandon'].includes(value),'INVALID_STAGE'),
+    settlementOutcome: value => requireValue(['succeeded','failed','expired','abandoned'].includes(value),'INVALID_OBSERVATION'),burnedUnits: atomic,
+    attemptId: uuid,messageHash: hashValue,attemptCount: atomic,leaseEpoch: atomic,observationCode: value => requireValue(['SEND_ATTEMPT','SEND_ACCEPTED','SEND_UNKNOWN','WAIT_FINALITY','WAIT_CASH_HISTORY','READ_UNAVAILABLE','EXPIRED_HELD','RETRY_LIMIT','INVALID_APPROVAL'].includes(value),'INVALID_OBSERVATION'),
     receiptId: uuid,requestId: uuid,reservationId: uuid,feeLamports: atomic,rentLamports: atomic,
     purpose: value => requireValue(['official','child','collection'].includes(value),'INVALID_PURPOSE') };
   for (const field of cashEvents[type]) if (validators[field]) validators[field](fields[field]);
-  const rejected=['cash.waiting','cash.reservation_rejected'].includes(type);
+  const rejected=['cash.waiting','cash.reservation_rejected','history_fee.waiting','worker.waiting'].includes(type);
   if (rejected) validateVerificationFailure(fields);
+  const unavailable=type==='worker.observed'&&['SEND_UNKNOWN','READ_UNAVAILABLE','EXPIRED_HELD','RETRY_LIMIT','INVALID_APPROVAL'].includes(fields.observationCode);
+  const failed=type==='worker.settled'&&fields.settlementOutcome==='failed';
   const base=v1Event('policy.registered',{ sourceMint: fields.sourceMint,policyHash: fields.policyHash },context);
-  return { ...base,...fields,eventType: type,severity: rejected ? 'WARN' : 'INFO',outcome: rejected ? 'denied' : 'success' };
+  return { ...base,...fields,eventType: type,severity: rejected||unavailable||failed ? 'WARN' : 'INFO',outcome: rejected||failed ? 'denied' : unavailable?'unavailable':'success' };
 }
 const reassessmentEvents = Object.freeze({
   'funding.reassessment_queued': [],

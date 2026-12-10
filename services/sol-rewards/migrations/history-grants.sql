@@ -1,0 +1,14 @@
+GRANT USAGE ON SCHEMA sol_rewards TO sol_rewards_fee_historian;
+GRANT SELECT ON sol_rewards.reward_sources,sol_rewards.receipts,sol_rewards.audit_heads,
+  sol_rewards.fee_history_sources,sol_rewards.fee_history_cursors,sol_rewards.fee_history_items,
+  sol_rewards.fee_history_steps,sol_rewards.historical_funding_certificates TO sol_rewards_fee_historian;
+GRANT INSERT ON sol_rewards.fee_history_sources,sol_rewards.fee_history_cursors,sol_rewards.fee_history_items,
+  sol_rewards.fee_history_steps,sol_rewards.historical_funding_certificates,
+  sol_rewards.audit_heads,sol_rewards.audit_events,sol_rewards.outbox_messages,sol_rewards.outbox_delivery TO sol_rewards_fee_historian;
+GRANT UPDATE ON sol_rewards.fee_history_cursors TO sol_rewards_fee_historian;
+GRANT UPDATE(sequence,event_hash) ON sol_rewards.audit_heads TO sol_rewards_fee_historian;
+GRANT SELECT ON sol_rewards.fee_history_steps,sol_rewards.historical_funding_certificates,
+  sol_rewards.historical_cash_bindings,sol_rewards.cash_verified_qualified TO sol_rewards_cash_reconciler;
+GRANT INSERT ON sol_rewards.historical_cash_bindings TO sol_rewards_cash_reconciler;
+GRANT SELECT ON sol_rewards.cash_verified_qualified TO sol_rewards_cash_reserver;
+GRANT SELECT ON sol_rewards.public_historical_funding TO sol_rewards_reader;

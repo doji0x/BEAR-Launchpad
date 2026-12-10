@@ -147,7 +147,7 @@ export async function verifyRewardTransaction({ connection, intent, policy, prog
   requireValue(programPins.every(pin => BigInt(expectedSlot) > BigInt(pin.deploymentSlot)), 'HISTORICAL_DEPLOYMENT_UNPROVEN');
   requireValue(await connection.getGenesisHash() === MAINNET_GENESIS, 'WRONG_CLUSTER');
   const tx = await connection.getTransaction(signature, { commitment: 'finalized', maxSupportedTransactionVersion: 0 });
-  requireValue(tx?.meta && Object.hasOwn(tx.meta,'err') && (tx.meta.err === null || typeof tx.meta.err === 'object') && [0, 'legacy'].includes(tx.version) && Number.isSafeInteger(tx.slot) && tx.slot.toString() === expectedSlot && tx.transaction.signatures[0] === signature, 'FINALIZED_HISTORY_UNAVAILABLE');
+  requireValue(tx?.meta && Object.hasOwn(tx.meta,'err') && (tx.meta.err === null || typeof tx.meta.err === 'object' || typeof tx.meta.err === 'string' && tx.meta.err.length <= 256) && [0, 'legacy'].includes(tx.version) && Number.isSafeInteger(tx.slot) && tx.slot.toString() === expectedSlot && tx.transaction.signatures[0] === signature, 'FINALIZED_HISTORY_UNAVAILABLE');
   const transaction = new VersionedTransaction(tx.transaction.message);
   transaction.signatures = tx.transaction.signatures.map(s => bs58.decode(s));
   await verifyTransactionSignatures(transaction);
