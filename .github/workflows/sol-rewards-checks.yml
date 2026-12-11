@@ -42,8 +42,27 @@ jobs:
           node --test tests/treasury/sdk.test.mjs
       - run: npm run lint
       - run: npm run build
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: services/sol-rewards
       - name: Review the pinned SDK transaction in a real browser
         run: CHROMIUM_PATH=$(command -v google-chrome) node tests/frontend/sol-launch-browser-smoke.mjs
+  hosting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
       - name: Build and verify the private hosting stack
         run: |
           node services/sol-rewards/scripts/prepare-host.js /tmp/bullpad-ci-private
