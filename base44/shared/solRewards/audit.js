@@ -5,12 +5,16 @@ export { chainEvent, publicFailure } from './audit-v1.js';
 
 // v1 is frozen in audit-v1.js. A writer release is independent of its schema:
 // add reviewed writer identities here without invalidating historical records.
-const writerVersion = 'sol-rewards/0.4.0';
-const schema2Writers = Object.freeze(['sol-rewards/0.2.0','sol-rewards/0.3.0','sol-rewards/0.4.0']);
+const writerVersion = 'sol-rewards/0.7.0';
+const schema2Writers = Object.freeze(['sol-rewards/0.2.0','sol-rewards/0.3.0','sol-rewards/0.4.0','sol-rewards/0.5.0','sol-rewards/0.6.0','sol-rewards/0.7.0']);
 const cashEvents = Object.freeze({
+  'runtime.planned': ['attemptId','purpose','amountLamports','feeLamports','rentLamports','evidenceHash'],
+  'runtime.finished': ['attemptId'],
+  'runtime.waiting': ['attemptId','verificationReason','retryClass'],
   'worker.waiting': ['attemptId','stage','verificationReason','retryClass'],
   'worker.prepared': ['attemptId','reservationId','messageHash','evidenceHash'],
   'worker.signing': ['attemptId','messageHash'],
+  'worker.custody_saved': ['attemptId','messageHash','evidenceHash'],
   'worker.signed': ['attemptId','signature','messageHash','evidenceHash'],
   'worker.observed': ['attemptId','observationCode','attemptCount','leaseEpoch'],
   'worker.settled': ['attemptId','reservationId','evidenceHash','amountLamports','feeLamports','rentLamports','settlementOutcome','burnedUnits'],
@@ -42,7 +46,7 @@ function cashEvent(type,fields,context) {
     receiptId: uuid,requestId: uuid,reservationId: uuid,feeLamports: atomic,rentLamports: atomic,
     purpose: value => requireValue(['official','child','collection'].includes(value),'INVALID_PURPOSE') };
   for (const field of cashEvents[type]) if (validators[field]) validators[field](fields[field]);
-  const rejected=['cash.waiting','cash.reservation_rejected','history_fee.waiting','worker.waiting'].includes(type);
+  const rejected=['cash.waiting','cash.reservation_rejected','history_fee.waiting','worker.waiting','runtime.waiting'].includes(type);
   if (rejected) validateVerificationFailure(fields);
   const unavailable=type==='worker.observed'&&['SEND_UNKNOWN','READ_UNAVAILABLE','EXPIRED_HELD','RETRY_LIMIT','INVALID_APPROVAL'].includes(fields.observationCode);
   const failed=type==='worker.settled'&&fields.settlementOutcome==='failed';
@@ -77,7 +81,14 @@ function reassessmentEvent(type, fields, context) {
 export function auditEvent(type, fields, context) {
   requireValue(fields && Object.getPrototypeOf(fields) === Object.prototype, 'INVALID_FIELDS');
   let event;
-  if (Object.hasOwn(cashEvents,type)) event = cashEvent(type,fields,context);
+  if (['auth.denied','auth.unavailable'].includes(type) && fields.route === 'solRewardsLaunch') {
+    event = { ...v1Event(type,{ ...fields,route: 'publicPumpLaunch' },context),route: fields.route };
+  } else if (['launch.official_reserved','launch.challenged'].includes(type)) {
+    const extra = type === 'launch.official_reserved' ? ['deploymentId','templateHash'] : ['challengeId','intentHash'];
+    exactKeys(fields,['sourceMint','policyHash','requestId','actorRef',...extra]);
+    uuid(fields.requestId); hashValue(fields.actorRef); uuid(fields[extra[0]]); hashValue(fields[extra[1]]);
+    event = { ...v1Event('policy.registered',{ sourceMint: fields.sourceMint,policyHash: fields.policyHash },context),...fields,eventType: type };
+  } else if (Object.hasOwn(cashEvents,type)) event = cashEvent(type,fields,context);
   else if (Object.hasOwn(reassessmentEvents, type)) event = reassessmentEvent(type, fields, context);
   else if (type === 'history.waiting') {
     const { verificationReason, retryClass, ...legacyFields } = fields;

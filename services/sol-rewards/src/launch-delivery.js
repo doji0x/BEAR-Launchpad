@@ -12,17 +12,18 @@ import { appendAudit } from './journal.js';
 export function createLaunchDelivery({ pool,connection,registry,allowBroadcast = false,maximumAttempts = 5,leaseSeconds = 60,retrySeconds = 10 }) {
   requireValue(typeof allowBroadcast === 'boolean' && typeof registry?.verifyAndRegister === 'function', 'LAUNCH_DELIVERY_CONFIGURATION_REQUIRED');
   requireValue(Number.isInteger(maximumAttempts) && maximumAttempts > 0 && maximumAttempts <= 20 && Number.isInteger(leaseSeconds) && leaseSeconds >= 1 && leaseSeconds <= 300 && Number.isInteger(retrySeconds) && retrySeconds >= 0 && retrySeconds <= 300, 'INVALID_DELIVERY_LIMIT');
-  async function claim(workerId,requestId) {
+  async function claim(workerId,requestId,maySend) {
     uuid(workerId); if (requestId) uuid(requestId);
     return transaction(pool, async client => {
       const { rows: [lease] } = await client.query(`WITH candidate AS (
         SELECT request_id FROM sol_rewards.launch_submission_state
         WHERE outcome<>'finalized' AND ($2::uuid IS NULL AND outcome='pending' AND available_at<=clock_timestamp() OR request_id=$2)
+          AND (NOT $4 OR available_at<=clock_timestamp())
           AND (lease_until IS NULL OR lease_until<clock_timestamp()) ORDER BY available_at,request_id
         FOR UPDATE SKIP LOCKED LIMIT 1
       ) UPDATE sol_rewards.launch_submission_state s SET lease_owner=$1,lease_epoch=s.lease_epoch+1,
         lease_until=clock_timestamp()+($3::int*interval '1 second') FROM candidate c WHERE s.request_id=c.request_id
-        RETURNING s.*`, [workerId,requestId ?? null,leaseSeconds]);
+        RETURNING s.*`, [workerId,requestId ?? null,leaseSeconds,maySend]);
       if (!lease) return null;
       const { rows: [row] } = await client.query(`SELECT a.*,p.manifest,t.transaction_base64,t.transaction_hash,t.signature
         FROM sol_rewards.launch_signed_transactions t JOIN sol_rewards.launch_approvals a USING(request_id)
@@ -54,7 +55,7 @@ export function createLaunchDelivery({ pool,connection,registry,allowBroadcast =
   }
   async function run({ workerId = crypto.randomUUID(),requestId,maySend,correlationId = crypto.randomUUID() }) {
     uuid(correlationId);
-    const row = await claim(workerId,requestId);
+    const row = await claim(workerId,requestId,maySend);
     if (!row) return null;
     row.correlationId = correlationId;
     let launchTransaction;
@@ -104,7 +105,7 @@ export function createLaunchDelivery({ pool,connection,registry,allowBroadcast =
   return {
     async dispatchOne(options = {}) {
       requireValue(allowBroadcast,'LAUNCH_BROADCAST_DISABLED');
-      return run({ workerId: options.workerId,correlationId: options.correlationId,maySend: true });
+      return run({ requestId: options.requestId,workerId: options.workerId,correlationId: options.correlationId,maySend: true });
     },
     async reconcile({ requestId,workerId,correlationId }) {
       uuid(requestId);

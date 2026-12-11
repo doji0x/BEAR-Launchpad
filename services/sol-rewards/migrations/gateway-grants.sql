@@ -1,0 +1,3 @@
+GRANT SELECT,INSERT ON sol_rewards.launch_deployments,sol_rewards.official_launch_bindings,sol_rewards.launch_challenges TO sol_rewards_reserver;
+GRANT SELECT ON sol_rewards.launch_lock_proofs,sol_rewards.launch_submission_state TO sol_rewards_reserver;
+GRANT SELECT (request_id,signature,transaction_hash) ON sol_rewards.launch_signed_transactions TO sol_rewards_reserver;

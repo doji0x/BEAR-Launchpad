@@ -7,7 +7,8 @@ export async function validateLaunchIntent(input, policy) {
   const checked = await validatePolicy(policy, { requireReady: true });
   requireValue(input.policyHash === checked.policyHash, 'POLICY_MISMATCH');
   requireValue(input.sourceMint.endsWith('BULL') && input.sourceMint !== input.walletAddress, 'INVALID_MINT_SUFFIX');
-  for (const [field, maximum] of [['name', 32], ['symbol', 10], ['metadataUri', 200]]) {
+  const metadataLimits = /** @type {Array<[string,number]>} */ ([['name',32],['symbol',10],['metadataUri',200]]);
+  for (const [field, maximum] of metadataLimits) {
     const text = input[field];
     requireValue(typeof text === 'string' && text.trim() === text && text.length > 0 && !/[\u0000-\u001f\u007f]/u.test(text) && new TextEncoder().encode(text).length <= maximum, 'INVALID_METADATA');
   }

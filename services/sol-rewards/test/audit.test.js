@@ -46,8 +46,10 @@ test('frozen v1 and current v2 events verify in the same chain after a writer up
     rows.push({ event_id: event.eventId, aggregate_id: aggregate, sequence: String(i+1), event_hash: eventHash, envelope }); previous = eventHash;
   }
   assert.equal(rows[0].envelope.serviceVersion, 'sol-rewards-foundation/0.1.0');
-  assert.equal(rows[1].envelope.serviceVersion, 'sol-rewards/0.4.0');
+  assert.equal(rows[1].envelope.serviceVersion, 'sol-rewards/0.7.0');
   emitOperationalEvent({ ...auditEvent('auth.denied',{ route: 'publicPumpLaunch',reasonCode: 'ADMIN_REQUIRED' },context()),serviceVersion: 'sol-rewards/0.2.0' },() => {});
+  emitOperationalEvent({ ...auditEvent('auth.denied',{ route: 'publicPumpLaunch',reasonCode: 'ADMIN_REQUIRED' },context()),serviceVersion: 'sol-rewards/0.4.0' },() => {});
+  emitOperationalEvent({ ...auditEvent('auth.denied',{ route: 'publicPumpLaunch',reasonCode: 'ADMIN_REQUIRED' },context()),serviceVersion: 'sol-rewards/0.5.0' },() => {});
   assert.deepEqual(await verifyAuditPage(rows), { sequence: '4', eventHash: previous });
   for (const event of rows.map(r => r.envelope)) {
     const { aggregateId: _aggregate, aggregateSequence: _sequence, previousHash: _previous, persistedAt: _persisted, ...base } = event;

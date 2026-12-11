@@ -35,8 +35,8 @@ function context(envelope) {
   return Buffer.from(canonicalJson({ domain, version: 1, sourceMint: envelope.sourceMint, keyHandle: envelope.keyHandle, keyId: envelope.keyId }));
 }
 
-// The provider adapter must wrap with a managed key and bind the supplied AAD.
-// There is deliberately no plaintext, environment-key or local-master-key fallback.
+// The explicitly selected provider must bind the supplied AAD. Managed KMS and
+// server-held wrapping are separate deployments; there is no automatic fallback.
 export function createMintVaultWriter({ store, wrapKey, keyId }) {
   requireValue(typeof store?.putIfAbsent === 'function' && typeof store?.get === 'function' && typeof wrapKey === 'function', 'MINT_VAULT_REQUIRED');
   requireValue(typeof keyId === 'string' && /^[A-Za-z0-9/_:.+=@-]{1,200}$/.test(keyId), 'INVALID_WRAPPING_KEY_ID');
@@ -100,7 +100,11 @@ export function createMintVaultReader({ store, unwrapKey }) {
 // Production still needs encrypted backups, restore drills and separate identities.
 export async function createPrivateEnvelopeStore(directory) {
   requireValue(typeof directory === 'string' && isAbsolute(directory) && normalize(directory) === directory, 'INVALID_VAULT_DIRECTORY');
-  await mkdir(directory, { mode: 0o700, recursive: false }).catch(error => { if (error.code !== 'EEXIST') throw new RewardError('VAULT_DIRECTORY_UNAVAILABLE', 503); });
+  try { await lstat(directory); }
+  catch (error) {
+    requireValue(error.code === 'ENOENT','VAULT_DIRECTORY_UNAVAILABLE');
+    await mkdir(directory, { mode: 0o700, recursive: false }).catch(error => { if (error.code !== 'EEXIST') throw new RewardError('VAULT_DIRECTORY_UNAVAILABLE', 503); });
+  }
   const stat = await lstat(directory);
   requireValue(stat.isDirectory() && !stat.isSymbolicLink() && (stat.mode & 0o777) === 0o700 && stat.uid === process.getuid() && await realpath(directory) === directory, 'INSECURE_VAULT_DIRECTORY');
   const path = handle => { uuid(handle); return join(directory, `${handle}.sealed`); };

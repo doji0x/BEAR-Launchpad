@@ -1,6 +1,6 @@
 # The Bull Pad
 
-**The Bull Pad** is a Solana launchpad focused on token buybacks and permanent supply burns. New launches are paused on this development branch while the SOL rewards system is completed; wallet-based profiles, the social feed, and supported creator metadata editing remain available.
+**The Bull Pad** is a Solana launchpad focused on token buybacks and permanent supply burns. The new SOL launch flow is implemented on this development branch and stays disabled until its hosting and policy configuration are deployed; wallet-based profiles, the social feed, and supported creator metadata editing remain available.
 
 - **Repository:** [doji0x/BEAR-Launchpad](https://github.com/doji0x/BEAR-Launchpad)
 - **Published app:** [solvalidate.base44.app](https://solvalidate.base44.app)
@@ -11,9 +11,15 @@ The [SOL rewards implementation plan](docs/sol-rewards/implementation-plan.md) s
 
 The [December 9 SDK and readiness review](docs/sol-rewards/sdk-readiness-review-2026-12-09.md) records current package/IDL/runtime differences, a reproduced short-pool decoder issue, logging gaps and the ordered remaining work. It includes read-only mainnet configuration evidence and 153 passing service tests; it does not establish live launch, payout or burn acceptance. The [implementation follow-up](docs/sol-rewards/p4-reassessment-and-compatibility.md) fixes reviewed pool/layout decoding and audit compatibility and adds durable held-reward reassessment. Its December 9 run passed 173 service tests plus 72 historical regressions. The [December 10 cash follow-up](docs/sol-rewards/p4-shared-cash-reservations.md) adds finalized worker history, exact reward-to-cash binding, explicit operating seeds, shared reservations and durable denial/recovery events. That milestone passed 206 service tests plus 72 historical regressions. The [P5 implementation](docs/sol-rewards/p5-implementation.md) adds historical fee attribution, signed transaction settlement, collection and both atomic buy-and-burn executors. The [frontend check repair](docs/sol-rewards/frontend-checks.md) closes the historical typecheck and obsolete React-test failures.
 
+The [worker signing follow-up](docs/sol-rewards/worker-env-custody.md) adds server-side `WORKER_WALLET` support with exact public-address checks, durable signature recovery and separate signing/broadcast gates. The public new-launch descriptions now reflect SOL and 10/15/74/1; the rewards workflow also covers every push to main. Production integration and live acceptance remain pending.
+
+The [P6 runtime follow-up](docs/sol-rewards/p6-runtime.md) adds separate private signer/coordinator processes, authenticated operator endpoints and a durable scheduler with fixed cycle identities, fenced wallet leases and fair source/binding traversal. It retains disabled execution defaults and the existing verified cash, signing and settlement boundaries. The public launch gateway, mint custody, external audit operations and production acceptance remain pending.
+
+The [P7 official-first launch integration](docs/sol-rewards/p7-live-launch.md) adds the authenticated Base44 gateway, server-issued wallet challenges, independent browser SDK review, restricted mint signing and recovery. The official token is reserved from encrypted `BULL` inventory before creation; later launches require its finalized reward-lock proof. The [hosting guide](docs/sol-rewards/hosting.md) includes a private Compose deployment, TLS PostgreSQL, role-scoped migrations and separate custody processes. Hosting, Base44 linkage, real configuration, frozen lookup tables and live acceptance are still required. No official coin or production key was created by these code changes.
+
 ## Historical launch and reward model
 
-The historical model allocates **80% of each launched coin's creator rewards to buying back that coin's own token**, then permanently burns the purchased tokens. The remaining 20% is retained in the treasury. This is a reward allocation, **not an 80% burn of the initial token supply** and not a trading tax. The launch UI describes native-token pairing through pump.fun; actual pair support depends on the selected asset and protocol configuration. New development follows the SOL policy above; historical records retain their original policy.
+The historical model allocates **80% of each launched coin's creator rewards to buying back that coin's own token**, then permanently burns the purchased tokens. The remaining 20% is retained in the treasury. This is a reward allocation, **not an 80% burn of the initial token supply** and not a trading tax. The historical launch UI described native-token pairing through pump.fun; historical pair support depended on the selected asset and protocol configuration. New development follows the SOL policy above; historical records retain their original policy.
 
 Buybacks and burns do not guarantee price appreciation, liquidity, or a coin's survival.
 
@@ -28,7 +34,7 @@ The site branding, per-coin reward messaging, and admin-only launch route do not
 
 ## App features
 
-- **Admin coin launch:** `/launch-coin` displays paused availability and the fixed SOL rewards policy while the new gateway is completed. No creation signature is requested on this branch.
+- **Admin coin launch:** `/launch-coin` connects to the new admin-only gateway. Missing or disabled deployment configuration keeps the form paused. When explicitly enabled, the official coin launches first through Phantom, with an atomic 10%/90% reward lock. Historical status access remains separate.
 - **Admin V1 console:** `/admin/v1-launch` preserves authorized historical status access. New V1 creation/signing is retired on this branch.
 - **Reward operations:** `/admin/buybacks` exposes claim status, reward-funded cycles, receipts, pause/resume controls, and recovery for the configured mint. Manual escrow claims stay in the treasury and do not automatically fund the reward cycle.
 - **Creator metadata editing:** `/edit-coin` supports authorized updates for eligible launches using the launching wallet's signed request. Served metadata changes do not rewrite immutable chain history or force external caches to refresh.

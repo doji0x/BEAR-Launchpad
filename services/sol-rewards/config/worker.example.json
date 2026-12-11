@@ -1,0 +1,35 @@
+{
+  "mode": "worker",
+  "workerAddress": "SET_APPROVED_WORKER_PUBLIC_ADDRESS",
+  "port": 8788,
+  "rpcUrlEnv": "SOL_REWARDS_RPC_URL",
+  "apiTokenEnv": "SOL_REWARDS_OPERATOR_TOKEN",
+  "databaseEnv": {
+    "scheduler": "SOL_REWARDS_SCHEDULER_DATABASE_URL",
+    "receipt_indexer": "SOL_REWARDS_RECEIPT_DATABASE_URL",
+    "cash_reconciler": "SOL_REWARDS_CASH_DATABASE_URL",
+    "cash_reserver": "SOL_REWARDS_RESERVATION_DATABASE_URL",
+    "fee_historian": "SOL_REWARDS_HISTORIAN_DATABASE_URL",
+    "worker_builder": "SOL_REWARDS_BUILDER_DATABASE_URL",
+    "worker_delivery": "SOL_REWARDS_DELIVERY_DATABASE_URL"
+  },
+  "signerUrl": "http://127.0.0.1:8787",
+  "signerTokenEnv": "SOL_REWARDS_SIGNER_TOKEN",
+  "lookupAddresses": [],
+  "computeUnits": 600000,
+  "priorityMicroLamports": "0",
+  "schedule": {
+    "executionEnabled": false,
+    "intervalSeconds": 300,
+    "tickSeconds": 5,
+    "sourcesPerTick": 25,
+    "historySteps": 10,
+    "pageSize": 100,
+    "bindingsPerSource": 10,
+    "minimumCollectionLamports": "100000000",
+    "minimumPurchaseLamports": "1000000",
+    "maximumPurchaseLamports": "10000000",
+    "feeCeilingLamports": "10000",
+    "rentCeilingLamports": "20000000"
+  }
+}

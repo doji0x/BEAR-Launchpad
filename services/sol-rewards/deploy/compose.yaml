@@ -1,0 +1,106 @@
+name: bullpad-rewards
+x-service: &service
+  image: bullpad-sol-rewards:local
+  build:
+    context: ../../..
+    dockerfile: services/sol-rewards/Dockerfile
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 90s
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs: ['/tmp:rw,noexec,nosuid,size=32m']
+  environment:
+    NODE_EXTRA_CA_CERTS: /tls/ca.crt
+  volumes:
+    - ${BULLPAD_PRIVATE_DIR:?Set BULLPAD_PRIVATE_DIR}/config:/config:ro
+    - ${BULLPAD_PRIVATE_DIR}/tls/ca.crt:/tls/ca.crt:ro
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: '5' }
+services:
+  database:
+    image: postgres:17-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: bullpad
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    entrypoint: [/bin/bash, /setup/postgres-entry.sh]
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ${BULLPAD_PRIVATE_DIR}/postgres-password:/run/secrets/postgres-password:ro
+      - ${BULLPAD_PRIVATE_DIR}/tls:/tls-source:ro
+      - ./postgres-entry.sh:/setup/postgres-entry.sh:ro
+      - ./pg_hba.conf:/setup/pg_hba.conf:ro
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U postgres -d bullpad']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  gateway:
+    <<: *service
+    env_file: [ '${BULLPAD_PRIVATE_DIR}/gateway.env' ]
+    command: [node, scripts/start-launch.js, /config/gateway.json]
+    ports: ['80:80', '443:443']
+    depends_on:
+      database: { condition: service_healthy }
+  mint-signer:
+    <<: *service
+    network_mode: service:gateway
+    env_file: [ '${BULLPAD_PRIVATE_DIR}/mint-signer.env' ]
+    command: [node, scripts/start-launch.js, /config/mint-signer.json]
+    volumes:
+      - ${BULLPAD_PRIVATE_DIR}/config:/config:ro
+      - ${BULLPAD_PRIVATE_DIR}/tls/ca.crt:/tls/ca.crt:ro
+      - ${BULLPAD_PRIVATE_DIR}/mint-vault:/mint-vault:ro
+    depends_on: [gateway]
+  proxy:
+    image: caddy:2
+    restart: unless-stopped
+    network_mode: service:gateway
+    env_file: [ '${BULLPAD_PRIVATE_DIR}/proxy.env' ]
+    volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro', 'caddy-data:/data', 'caddy-config:/config']
+    depends_on: [gateway]
+  worker:
+    <<: *service
+    profiles: [rewards]
+    env_file: [ '${BULLPAD_PRIVATE_DIR}/worker.env' ]
+    command: [node, scripts/start-runtime.js, /config/worker.json]
+    depends_on:
+      database: { condition: service_healthy }
+  worker-signer:
+    <<: *service
+    profiles: [rewards]
+    network_mode: service:worker
+    env_file: [ '${BULLPAD_PRIVATE_DIR}/worker-signer.env' ]
+    command: [node, scripts/start-runtime.js, /config/worker-signer.json]
+    depends_on: [worker]
+  inventory:
+    <<: *service
+    profiles: [tools]
+    restart: 'no'
+    env_file: [ '${BULLPAD_PRIVATE_DIR}/inventory.env' ]
+    command: [node, scripts/start-launch.js, /config/inventory.json, '100000000', '5']
+    volumes:
+      - ${BULLPAD_PRIVATE_DIR}/config:/config:ro
+      - ${BULLPAD_PRIVATE_DIR}/tls/ca.crt:/tls/ca.crt:ro
+      - ${BULLPAD_PRIVATE_DIR}/mint-vault:/mint-vault:rw
+    depends_on:
+      database: { condition: service_healthy }
+  migrate:
+    <<: *service
+    profiles: [tools]
+    restart: 'no'
+    env_file: [ '${BULLPAD_PRIVATE_DIR}/migration.env' ]
+    command: [node, scripts/migrate-host.js, /run/secrets/roles.json]
+    volumes:
+      - ${BULLPAD_PRIVATE_DIR}/roles.json:/run/secrets/roles.json:ro
+      - ${BULLPAD_PRIVATE_DIR}/tls/ca.crt:/tls/ca.crt:ro
+    depends_on:
+      database: { condition: service_healthy }
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:

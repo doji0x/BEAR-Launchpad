@@ -2,22 +2,29 @@ name: SOL rewards and launch locking
 on:
   pull_request:
     paths:
-      - 'base44/shared/solRewards/**'
+      - 'base44/shared/**'
       - 'base44/functions/**'
       - 'services/sol-rewards/**'
-      - 'src/lib/solRewardsLaunchReview.js'
+      - 'src/lib/solRewards*.js'
+      - 'src/components/launch/SolRewardsLaunchForm.jsx'
+      - 'tests/frontend/sol-launch-browser-smoke.mjs'
       - 'src/hooks/useUnifiedLaunch.js'
       - 'src/components/launch/UnifiedLaunchForm.jsx'
       - 'tests/treasury/**'
+      - 'tests/claims/**'
+      - 'package*.json'
+      - '.npmrc'
       - 'eslint.config.js'
       - '.github/workflows/sol-rewards-checks.yml'
+  push:
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   foundation:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,3 +42,44 @@ jobs:
           node --test tests/treasury/sdk.test.mjs
       - run: npm run lint
       - run: npm run build
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: services/sol-rewards
+      - name: Review the pinned SDK transaction in a real browser
+        run: CHROMIUM_PATH=$(command -v google-chrome) node tests/frontend/sol-launch-browser-smoke.mjs
+  hosting:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and verify the private hosting stack
+        run: |
+          node services/sol-rewards/scripts/prepare-host.js /tmp/bullpad-ci-private
+          export BULLPAD_PRIVATE_DIR=/tmp/bullpad-ci-private
+          docker compose -f services/sol-rewards/deploy/compose.yaml config --quiet
+          sudo chown -R 1000:1000 /tmp/bullpad-ci-private
+          sudo --preserve-env=BULLPAD_PRIVATE_DIR docker compose -f services/sol-rewards/deploy/compose.yaml build
+          sudo --preserve-env=BULLPAD_PRIVATE_DIR docker compose -f services/sol-rewards/deploy/compose.yaml up -d database
+          sudo --preserve-env=BULLPAD_PRIVATE_DIR docker compose -f services/sol-rewards/deploy/compose.yaml run --rm migrate
+          sudo --preserve-env=BULLPAD_PRIVATE_DIR docker compose -f services/sol-rewards/deploy/compose.yaml run --rm migrate
+          sudo --preserve-env=BULLPAD_PRIVATE_DIR docker compose -f services/sol-rewards/deploy/compose.yaml run --rm inventory node scripts/start-launch.js /config/inventory.json 1024 1
+          docker run --rm -e BULLPAD_LAUNCH_DOMAIN=localhost -v "$PWD/services/sol-rewards/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile
+      - name: Stop disposable hosting services
+        if: always()
+        run: |
+          if [ -d /tmp/bullpad-ci-private ]; then
+            export BULLPAD_PRIVATE_DIR=/tmp/bullpad-ci-private
+            sudo --preserve-env=BULLPAD_PRIVATE_DIR docker compose -f services/sol-rewards/deploy/compose.yaml down -v
+            sudo rm -rf /tmp/bullpad-ci-private
+          fi

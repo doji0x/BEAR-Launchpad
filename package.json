@@ -15,6 +15,7 @@
   "dependencies": {
     "@base44/sdk": "^0.8.65",
     "@base44/vite-plugin": "^1.0.56",
+    "@bullpad/pump-sdk": "npm:@pump-fun/pump-sdk@4.1.0",
     "@coral-xyz/anchor": "0.31.1",
     "@hello-pangea/dnd": "^17.0.0",
     "@hookform/resolvers": "^4.1.2",
@@ -56,6 +57,7 @@
     "@stripe/stripe-js": "^5.2.0",
     "@tanstack/react-query": "^5.84.1",
     "bn.js": "5.2.5",
+    "buffer": "6.0.3",
     "canvas-confetti": "^1.9.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -94,6 +96,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.19.0",
+    "@types/bn.js": "5.2.0",
     "@types/node": "^22.13.5",
     "@types/react": "^18.2.66",
     "@types/react-dom": "^18.2.22",

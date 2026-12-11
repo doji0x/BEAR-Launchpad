@@ -11,7 +11,8 @@ import { auditWorkerOperation } from './worker-audit.js';
 const result=r=>({attemptId:r.attempt_id,signature:r.signature,messageHash:r.message_hash,transactionHash:r.transaction_hash});
 // The managed signer receives only a persisted approved message. It must enforce
 // worker identity and idempotence by attempt/message hash at its custody boundary.
-// No secret-key environment fallback or caller-provided message is accepted.
+// Environment custody is an explicit server-only adapter, never an automatic
+// fallback. This boundary accepts no caller-provided message.
 export function createWorkerSigner({pool,connection,managedSigner,allowSigning=false}) {
   requireValue(typeof allowSigning==='boolean'&&typeof managedSigner?.signMessage==='function','WORKER_CUSTODY_REQUIRED');
   connection=boundedCashRpc(connection);

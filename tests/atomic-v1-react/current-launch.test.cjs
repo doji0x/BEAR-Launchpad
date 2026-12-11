@@ -64,7 +64,7 @@ async function harness(t, options = {}) {
   let current, view;
   const real = new Set(['src/App.jsx', 'src/pages/LaunchCoin.jsx', 'src/components/AdminOnlyRoute.jsx',
     'src/components/ProtectedRoute.jsx', 'src/components/launch/UnifiedLaunchForm.jsx',
-    'src/components/launch/SavedLaunches.jsx', 'src/components/wallet/WalletButton.jsx']);
+    'src/components/launch/SavedLaunches.jsx', 'src/components/launch/SolRewardsLaunchForm.jsx', 'src/components/wallet/WalletButton.jsx']);
   const cache = new Map();
   function load(filename) {
     let file = path.resolve(root, filename);
@@ -83,6 +83,11 @@ async function harness(t, options = {}) {
       if (name === '@/lib/query-client') return { queryClientInstance: {} };
       if (name === '@/lib/AuthContext') return { AuthProvider: ({ children }) => children, useAuth: () => auth };
       if (name === '@/api/base44Client') return { base44: api };
+      if (name === '@/lib/solRewardsBrowser') return {
+        invokeSolLaunch: async body => { if (body.action === 'history') return { attempts: [] }; assert.equal(body.action,'options'); if (options.settingsGate) await options.settingsGate.promise; return { launchEnabled: false }; },
+        loadSolLaunchSdk: blocked('new launch SDK'),reviewConnection: blocked('review RPC'),readSolLaunches: () => [],
+        saveSolLaunch: blocked('new launch storage'),uploadSolMetadata: blocked('new launch upload'),
+      };
       if (name === '@/lib/launchMintKey') return { launchMintKey: blocked('mint key'),
         removeLaunchMintKey: blocked('delete key'), hasLaunchMintKey: blocked('read key') };
       if (name === '@solana/web3.js') return { VersionedTransaction: { deserialize: blocked('decode transaction') }, PublicKey: blocked('public key') };
@@ -131,10 +136,12 @@ for (const route of ['/launch-coin', '/launch', '/atomic-v1']) {
   test(`${route} reaches the paused admin form without signing`, async t => {
     const h = await harness(t, { route });
     assert.equal(h.button().props.disabled, true);
-    assert.match(h.text(), /Launches paused/);
-    assert.match(h.text(), /10% treasury, 15% official-coin buy and burn, 74% launched-coin buy and burn, and 1%/);
+    assert.match(h.text(), /New launches are paused/);
+    assert.match(h.text(), /10% to treasury, 15% to official-coin buy and burn, 74% to launched-coin buy and burn, and 1%/);
+    assert.match(h.text(), /New coins pair with SOL/);
+    assert.doesNotMatch(h.text(), /80%/);
     await act(async () => { await h.submit(); await h.submit(); });
-    assert.match(h.state().error, /paused/);
+    assert.match(h.text(), /Connect Phantom on Mainnet/);
     assert.deepEqual(h.reads.map(row => row.action), ['options']);
   });
 }
