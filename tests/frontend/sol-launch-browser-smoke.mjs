@@ -87,5 +87,6 @@ try {
     await exited; clearTimeout(killTimer);
   }
   if(server) { server.closeAllConnections(); await new Promise(resolve=>server.close(resolve)); }
-  await rm(directory,{ recursive: true,force: true });
+  // Chrome's child processes can finish profile writes just after parent exit.
+  await rm(directory,{ recursive: true,force: true,maxRetries: 10,retryDelay: 100 });
 }
