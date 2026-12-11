@@ -43,6 +43,7 @@ export function createSolLaunchClient({ invoke,wallet,loadSdk,connection,persist
         }
       }
       requireValue(options.launchEnabled === true,'New launches are paused.');
+      const sdk = await loadSdk();
       if (row.phase !== 'local') {
         const expected = { ...options.policyTemplate,officialMint: options.officialMint || (row.official ? row.sourceMint : null) };
         await validatePolicy(expected,{ requireReady: true });
@@ -70,7 +71,7 @@ export function createSolLaunchClient({ invoke,wallet,loadSdk,connection,persist
       requireValue(authorization.signature instanceof Uint8Array && authorization.signature.length === 64,'Wallet authorization failed.');
       const prepared = await invoke({ action: 'prepare',requestId: row.requestId,authorizationSignature: base64(authorization.signature) });
       requireValue(canonicalJson(prepared.intent) === canonicalJson(intent) && canonicalJson(prepared.policy) === canonicalJson(row.policy) && !prepared.firstBuyDeferred,'Prepared transaction differs from the approved launch.');
-      const sdk = await loadSdk(),transaction = sdk.web3.VersionedTransaction.deserialize(decode(prepared.transactionBase64));
+      const transaction = sdk.web3.VersionedTransaction.deserialize(decode(prepared.transactionBase64));
       progress('Verifying the transaction and reward lock…');
       await createSolLaunchReviewer(sdk).reviewFromRpc({ connection: await connection(sdk),transaction,intent,policy: row.policy,stage: prepared.stage,
         walletAddress: row.walletAddress,expectedMessageHash: prepared.messageHash,lastValidBlockHeight: String(prepared.lastValidBlockHeight),minimumSlot: Number(prepared.simulationSlot) });
