@@ -5,8 +5,8 @@ export { chainEvent, publicFailure } from './audit-v1.js';
 
 // v1 is frozen in audit-v1.js. A writer release is independent of its schema:
 // add reviewed writer identities here without invalidating historical records.
-const writerVersion = 'sol-rewards/0.6.0';
-const schema2Writers = Object.freeze(['sol-rewards/0.2.0','sol-rewards/0.3.0','sol-rewards/0.4.0','sol-rewards/0.5.0','sol-rewards/0.6.0']);
+const writerVersion = 'sol-rewards/0.7.0';
+const schema2Writers = Object.freeze(['sol-rewards/0.2.0','sol-rewards/0.3.0','sol-rewards/0.4.0','sol-rewards/0.5.0','sol-rewards/0.6.0','sol-rewards/0.7.0']);
 const cashEvents = Object.freeze({
   'runtime.planned': ['attemptId','purpose','amountLamports','feeLamports','rentLamports','evidenceHash'],
   'runtime.finished': ['attemptId'],
@@ -81,7 +81,14 @@ function reassessmentEvent(type, fields, context) {
 export function auditEvent(type, fields, context) {
   requireValue(fields && Object.getPrototypeOf(fields) === Object.prototype, 'INVALID_FIELDS');
   let event;
-  if (Object.hasOwn(cashEvents,type)) event = cashEvent(type,fields,context);
+  if (['auth.denied','auth.unavailable'].includes(type) && fields.route === 'solRewardsLaunch') {
+    event = { ...v1Event(type,{ ...fields,route: 'publicPumpLaunch' },context),route: fields.route };
+  } else if (['launch.official_reserved','launch.challenged'].includes(type)) {
+    const extra = type === 'launch.official_reserved' ? ['deploymentId','templateHash'] : ['challengeId','intentHash'];
+    exactKeys(fields,['sourceMint','policyHash','requestId','actorRef',...extra]);
+    uuid(fields.requestId); hashValue(fields.actorRef); uuid(fields[extra[0]]); hashValue(fields[extra[1]]);
+    event = { ...v1Event('policy.registered',{ sourceMint: fields.sourceMint,policyHash: fields.policyHash },context),...fields,eventType: type };
+  } else if (Object.hasOwn(cashEvents,type)) event = cashEvent(type,fields,context);
   else if (Object.hasOwn(reassessmentEvents, type)) event = reassessmentEvent(type, fields, context);
   else if (type === 'history.waiting') {
     const { verificationReason, retryClass, ...legacyFields } = fields;

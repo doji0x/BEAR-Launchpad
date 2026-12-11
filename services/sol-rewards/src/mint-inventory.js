@@ -32,14 +32,11 @@ export function createMintReservations({ pool, registry, maximumOutstanding = 2,
   async function read(requestId, client = pool) {
     return (await client.query(`SELECT r.*,s.phase FROM sol_rewards.mint_reservations r JOIN sol_rewards.mint_lifecycle s USING(source_mint) WHERE request_id=$1`, [requestId])).rows[0];
   }
-  return {
-    async reserve({ requestId, actorRef, walletAddress, policy, correlationId = crypto.randomUUID() }) {
-      uuid(requestId); uuid(correlationId); hashValue(actorRef); address(walletAddress);
-      const validated = await validatePolicy(structuredClone(policy), { requireReady: true });
-      return transaction(pool, async client => {
+  async function allocate(client, { requestId, actorRef, walletAddress, correlationId }, resolvePolicy) {
         // Serialize an actor's quota checks as well as each mint allocation.
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`mint-reservation:${actorRef}`]);
         const prior = await read(requestId, client);
+        let validated = prior ? await resolvePolicy(prior.source_mint) : null;
         if (prior) {
           requireValue(prior.actor_ref === actorRef && prior.wallet_address === walletAddress && prior.policy_hash === validated.policyHash, 'MINT_RESERVATION_CONFLICT');
           return projection(prior);
@@ -51,7 +48,9 @@ export function createMintReservations({ pool, registry, maximumOutstanding = 2,
         const { rows: [entry] } = await client.query(`SELECT s.source_mint FROM sol_rewards.mint_lifecycle s
           WHERE s.phase='available' ORDER BY s.source_mint FOR UPDATE OF s SKIP LOCKED LIMIT 1`);
         if (!entry) throw new RewardError('BULL_INVENTORY_EMPTY', 409);
-        const sourceMint = entry.source_mint, policyHash = validated.policyHash;
+        const sourceMint = entry.source_mint;
+        validated = await resolvePolicy(sourceMint);
+        const policyHash = validated.policyHash;
         await client.query('INSERT INTO sol_rewards.policies(policy_hash,manifest) VALUES($1,$2) ON CONFLICT DO NOTHING', [policyHash,validated.policy]);
         await client.query("INSERT INTO sol_rewards.coins(cluster,source_mint,policy_hash) VALUES('mainnet-beta',$1,$2)", [sourceMint,policyHash]);
         await client.query("INSERT INTO sol_rewards.coin_state(cluster,source_mint) VALUES('mainnet-beta',$1)", [sourceMint]);
@@ -61,7 +60,66 @@ export function createMintReservations({ pool, registry, maximumOutstanding = 2,
         await appendAudit(client, `mainnet-beta:${sourceMint}`, 'policy.registered', { sourceMint,policyHash }, { correlationId });
         await appendAudit(client, `mainnet-beta:${sourceMint}`, 'mint.reserved', { sourceMint,policyHash,requestId,actorRef }, { correlationId });
         return projection(await read(requestId, client));
+  }
+  function identity({ requestId, actorRef, walletAddress, correlationId }) {
+    uuid(requestId); uuid(correlationId); hashValue(actorRef); address(walletAddress);
+  }
+  async function activeOfficial(client, deploymentId) {
+    return (await client.query(`SELECT b.*,s.phase,p.manifest,r.actor_ref,
+      EXISTS(SELECT 1 FROM sol_rewards.launch_lock_proofs l WHERE l.request_id=b.request_id AND l.source_mint=b.source_mint AND l.policy_hash=b.policy_hash) AS verified
+      FROM sol_rewards.official_launch_bindings b JOIN sol_rewards.mint_lifecycle s USING(source_mint)
+      JOIN sol_rewards.mint_reservations r USING(request_id) JOIN sol_rewards.policies p ON p.policy_hash=b.policy_hash
+      WHERE b.deployment_id=$1 AND s.phase<>'retired'`, [deploymentId])).rows[0];
+  }
+  async function template(policyTemplate) {
+    const checked = await validatePolicy(structuredClone(policyTemplate));
+    requireValue(checked.missing.length === 1 && checked.missing[0] === 'officialMint', 'BOOTSTRAP_TEMPLATE_REQUIRED');
+    return checked;
+  }
+  return {
+    async reserve({ requestId, actorRef, walletAddress, policy, correlationId = crypto.randomUUID() }) {
+      const args = { requestId, actorRef, walletAddress, correlationId }; identity(args);
+      const validated = await validatePolicy(structuredClone(policy), { requireReady: true });
+      return transaction(pool, client => allocate(client, args, async () => validated));
+    },
+    // Trusted deployment configuration only. Both bootstrap and ordinary launches
+    // share this lock; browser callers can supply neither the template nor target.
+    async reserveForDeployment({ requestId, actorRef, walletAddress, deploymentId, policyTemplate, official, correlationId = crypto.randomUUID() }) {
+      const args = { requestId, actorRef, walletAddress, correlationId }; identity(args); uuid(deploymentId);
+      requireValue(typeof official === 'boolean', 'INVALID_BOOTSTRAP_MODE');
+      const checked = await template(policyTemplate);
+      return transaction(pool, async client => {
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [`launch-deployment:${deploymentId}`]);
+        await client.query('INSERT INTO sol_rewards.launch_deployments(deployment_id,template_hash,template) VALUES($1,$2,$3) ON CONFLICT DO NOTHING', [deploymentId, checked.policyHash, checked.policy]);
+        const { rows: [deployment] } = await client.query('SELECT template_hash FROM sol_rewards.launch_deployments WHERE deployment_id=$1', [deploymentId]);
+        requireValue(deployment.template_hash === checked.policyHash, 'DEPLOYMENT_POLICY_CHANGED');
+        const binding = await activeOfficial(client, deploymentId);
+        const previous = await read(requestId, client);
+        if (official) {
+          requireValue(!binding || binding.request_id === requestId, 'OFFICIAL_LAUNCH_IN_PROGRESS');
+          requireValue(!previous || binding?.request_id === requestId, 'MINT_RESERVATION_CONFLICT');
+        } else {
+          requireValue(binding?.verified && binding.phase === 'finalized', 'OFFICIAL_LAUNCH_NOT_FINALIZED');
+          requireValue(binding.request_id !== requestId, 'MINT_RESERVATION_CONFLICT');
+        }
+        const reserved = await allocate(client, args, sourceMint => validatePolicy({ ...checked.policy, officialMint: official ? sourceMint : binding.source_mint }, { requireReady: true }));
+        if (official && !binding) {
+          await client.query('INSERT INTO sol_rewards.official_launch_bindings(deployment_id,request_id,source_mint,policy_hash) VALUES($1,$2,$3,$4)', [deploymentId,requestId,reserved.sourceMint,reserved.policyHash]);
+          await appendAudit(client, `mainnet-beta:${reserved.sourceMint}`, 'launch.official_reserved', { sourceMint: reserved.sourceMint, policyHash: reserved.policyHash, requestId, actorRef, deploymentId, templateHash: checked.policyHash }, { correlationId });
+        }
+        return { ...reserved, officialMint: official ? reserved.sourceMint : binding.source_mint, official };
       });
+    },
+    async deploymentStatus({ deploymentId, policyTemplate, actorRef }) {
+      uuid(deploymentId); hashValue(actorRef);
+      const checked = await template(policyTemplate);
+      const { rows: [deployment] } = await pool.query('SELECT template_hash FROM sol_rewards.launch_deployments WHERE deployment_id=$1', [deploymentId]);
+      requireValue(!deployment || deployment.template_hash === checked.policyHash, 'DEPLOYMENT_POLICY_CHANGED');
+      const binding = await activeOfficial(pool, deploymentId);
+      return { deploymentId, templateHash: checked.policyHash, officialMint: binding?.source_mint ?? null,
+        officialReady: Boolean(binding?.verified && binding.phase === 'finalized'),
+        officialRequestId: binding?.actor_ref === actorRef ? binding.request_id : null,
+        officialPhase: binding?.phase ?? null };
     },
     async get({ requestId, actorRef }) {
       uuid(requestId); hashValue(actorRef);

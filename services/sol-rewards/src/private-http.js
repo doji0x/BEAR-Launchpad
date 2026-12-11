@@ -18,14 +18,14 @@ export function privateUrl(value) {
   return url.origin;
 }
 
-async function readBody(request) {
+async function readBody(request,maximumBodyBytes) {
   requireValue(request.headers['content-type'] === 'application/json' && !request.headers['content-encoding'], 'PRIVATE_BODY_INVALID');
-  if (request.headers['content-length']) requireValue(/^\d+$/.test(request.headers['content-length']) && Number(request.headers['content-length']) <= 2048, 'PRIVATE_BODY_INVALID');
+  if (request.headers['content-length']) requireValue(/^\d+$/.test(request.headers['content-length']) && Number(request.headers['content-length']) <= maximumBodyBytes, 'PRIVATE_BODY_INVALID');
   let length = 0;
   const chunks = [];
   for await (const chunk of request) {
     length += chunk.length;
-    requireValue(length <= 2048, 'PRIVATE_BODY_INVALID');
+    requireValue(length <= maximumBodyBytes, 'PRIVATE_BODY_INVALID');
     chunks.push(chunk);
   }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
@@ -34,9 +34,10 @@ async function readBody(request) {
 
 const httpErrors = new Set(['PRIVATE_BODY_INVALID', 'INVALID_FIELDS', 'INVALID_ID', 'INVALID_BASE58', 'PRIVATE_ATTEMPT_UNAVAILABLE']);
 
-export function createPrivateServer({ token, routes, log = () => {}, maxConcurrent = 4 }) {
+export function createPrivateServer({ token, routes, log = () => {}, maxConcurrent = 4,maximumBodyBytes = 2048 }) {
   const digest = createHash('sha256').update(privateToken(token)).digest();
   requireValue(Number.isSafeInteger(maxConcurrent) && maxConcurrent > 0 && maxConcurrent <= 16, 'PRIVATE_LIMIT_INVALID');
+  requireValue(Number.isSafeInteger(maximumBodyBytes) && maximumBodyBytes >= 2048 && maximumBodyBytes <= 8192,'PRIVATE_LIMIT_INVALID');
   let active = 0, stopping = false;
   const drained = new Set();
   const server = createServer({ maxHeaderSize: 8192, requestTimeout: 10000, headersTimeout: 5000, connectionsCheckingInterval: 1000, keepAliveTimeout: 1000 }, async (request, response) => {
@@ -61,7 +62,7 @@ export function createPrivateServer({ token, routes, log = () => {}, maxConcurre
       // Body timeout bounds slow uploads. It does not cancel a committed signing
       // operation; a disconnected caller must recover the same attempt UUID.
       request.setTimeout(10000, () => request.destroy());
-      const body = request.method === 'POST' ? await readBody(request) : undefined;
+      const body = request.method === 'POST' ? await readBody(request,maximumBodyBytes) : undefined;
       request.setTimeout(0);
       reply(200, await route.handle(body, requestId));
     } catch (error) {

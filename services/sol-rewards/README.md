@@ -109,3 +109,10 @@ See [P5 execution evidence](../../docs/sol-rewards/p5-implementation.md) for cur
 The [frontend check repair](../../docs/sol-rewards/frontend-checks.md) resolves the historical typing and obsolete React-test failures. Local passes do not establish hosted Base44 behavior, deployed-program revocation, real recipient payouts, or custody safety. These remain explicit release gates.
 
 Sources: [Base44 backend/shared-code deployment](https://docs.base44.com/developers/backend/resources/backend-functions/overview), [node-postgres transactions](https://node-postgres.com/features/transactions), [PostgreSQL isolation](https://www.postgresql.org/docs/current/transaction-iso.html), and the Pump/Solana references in the release plan.
+
+
+## Official-first launch and hosting
+
+The [P7 implementation](../../docs/sol-rewards/p7-live-launch.md) and [hosting guide](../../docs/sol-rewards/hosting.md) describe the new gateway, Base44 bridge, browser SDK review and private mint signer. `scripts/prepare-host.js` prepares new private configuration and credentials; `scripts/migrate-host.js` applies checksummed migrations; `scripts/start-launch.js` runs gateway, mint signer or inventory modes. They do not create infrastructure or enable production by themselves.
+
+The first official mint targets itself for both burn allocations. A deployment can have only one active official binding. Unsigned retired attempts retain their history and cannot be recycled; any signed attempt requires reconciliation. Child reservations require the official launch's finalized SDK lock proof. The initial purchase is refused if it cannot fit atomically or if a newer block-zero tax cannot be quoted by the pinned SDK. Creation with zero initial buy remains a separate supported path.

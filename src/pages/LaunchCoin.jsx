@@ -12,6 +12,7 @@ import PublicLaunchPreflight from '@/components/launch/PublicLaunchPreflight';
 import PublicLaunchResult from '@/components/launch/PublicLaunchResult';
 import EditLaunchLinksCard from '@/components/launch/EditLaunchLinksCard';
 import useUnifiedLaunch from '@/hooks/useUnifiedLaunch';
+import SolRewardsLaunchForm from '@/components/launch/SolRewardsLaunchForm';
 
 export default function LaunchCoin() {
   const state = useUnifiedLaunch();
@@ -22,12 +23,13 @@ export default function LaunchCoin() {
       <div className="min-w-0 flex-1"><h1 className="font-heading text-lg font-semibold">Launch your coin</h1><p className="font-mono text-[9px] tracking-widest text-muted-foreground">ADMIN ONLY / SOLANA MAINNET</p></div><WalletButton />
     </div></header>
     <main className="mx-auto max-w-2xl space-y-5 px-4 py-6 sm:px-6 sm:py-8"><BrandIdentity />
-      <div className="space-y-4"><p className="text-sm leading-6 text-muted-foreground">New coins pair with SOL on pump.fun. Creator rewards allocate 10% to treasury, 15% to official-coin buy and burn, 74% to launched-coin buy and burn, and 1% to transaction costs. New launches are currently paused while the launch and reward service is completed.</p><ol className="grid grid-cols-3 gap-3 border-b border-border pb-5 text-xs leading-5">{['Choose image', 'Set first buy', 'Approve in Phantom'].map((label, i) => <li key={label}><span className="block font-mono text-[10px] text-primary">0{i + 1}</span>{label}</li>)}</ol></div>
+      <div className="space-y-4"><p className="text-sm leading-6 text-muted-foreground">New coins pair with SOL on pump.fun. Creator rewards allocate 10% to treasury, 15% to official-coin buy and burn, 74% to launched-coin buy and burn, and 1% to transaction costs. Launch availability and the official token are shown below.</p><ol className="grid grid-cols-3 gap-3 border-b border-border pb-5 text-xs leading-5">{['Choose image', 'Set first buy', 'Approve in Phantom'].map((label, i) => <li key={label}><span className="block font-mono text-[10px] text-primary">0{i + 1}</span>{label}</li>)}</ol></div>
       {state.stage && <p role="status" className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 text-sm"><Loader2 size={16} className="shrink-0 animate-spin text-primary" />{state.stage}</p>}
       {state.error && <p role="alert" className="break-words rounded-xl border border-destructive/40 p-4 text-sm text-destructive">{state.error}</p>}
       {loading && <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 size={16} className="animate-spin" />Loading launch settings and saved attempts…</p>}
       <SavedLaunches attempts={state.attempts} busy={busy || loading} onCheck={state.check} onResume={state.resume} onDelete={state.remove} />
-      {(!state.attempts.length || state.recovery) && <><UnifiedLaunchForm state={state} /><LaunchPreview input={state.input} file={state.file} recovery={state.recovery} wallet={wallet} /></>}
+      <SolRewardsLaunchForm wallet={wallet} />
+      {state.recovery && <><UnifiedLaunchForm state={state} /><LaunchPreview input={state.input} file={state.file} recovery={state.recovery} wallet={wallet} /></>}
       <PublicLaunchPreflight preflight={state.preflight} />
       <PublicLaunchResult result={result && { ...result, quoteSymbol: result.quoteSymbol || state.settings.pairs?.find(pair => pair.mint === result.quoteMint)?.symbol }} />
       {result?.status === 'confirmed' && result.feeRecipients?.length > 0 && result.rewardStatus !== 'confirmed' && <Button type="button" variant="outline" disabled={busy || loading} onClick={state.rewards}>{result.rewardSignature ? 'Check fee-sharing transaction' : 'Configure fee sharing'}</Button>}

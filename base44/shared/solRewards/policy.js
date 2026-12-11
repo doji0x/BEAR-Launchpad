@@ -38,7 +38,8 @@ export async function validatePolicy(input, { requireReady = false } = {}) {
   for (const [key, expected] of Object.entries(fixed)) {
     requireValue(canonicalJson(input[key]) === canonicalJson(expected), 'POLICY_MISMATCH');
   }
-  // P1 deliberately has no switch that can activate an unimplemented engine.
+  // Preserve the immutable manifest shape. Deployment signing and broadcast
+  // switches live in runtime configuration, never in a caller-supplied policy.
   requireValue(input.activationEnabled === false, 'ACTIVATION_NOT_IMPLEMENTED');
   for (const field of ['workerAddress', 'officialMint']) if (input[field] !== null) address(input[field]);
   requireValue(input.workerAddress !== TREASURY && input.workerAddress !== SOL_MINT, 'INVALID_WORKER');

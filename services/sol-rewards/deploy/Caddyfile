@@ -1,0 +1,22 @@
+{
+  admin off
+}
+{$BULLPAD_LAUNCH_DOMAIN} {
+  request_body {
+    max_size 8KB
+  }
+  @launch {
+    method POST
+    path /v1/launch
+  }
+  handle @launch {
+    reverse_proxy 127.0.0.1:8780 {
+      transport http {
+        response_header_timeout 65s
+      }
+    }
+  }
+  handle {
+    respond "Not found" 404
+  }
+}

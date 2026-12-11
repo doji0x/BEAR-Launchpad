@@ -3,6 +3,7 @@ import { privateToken, privateUrl } from './private-http.js';
 import { validateSchedule } from './worker-scheduler.js';
 
 export const runtimeRoles = Object.freeze(['scheduler', 'receipt_indexer', 'cash_reconciler', 'cash_reserver', 'fee_historian', 'worker_builder', 'worker_delivery']);
+export const launchRoles = Object.freeze(['inventory','reserver','mint_signer','launch_verifier','launch_sender']);
 const envName = name => requireValue(typeof name === 'string' && /^SOL_REWARDS_[A-Z0-9_]+$/.test(name), 'RUNTIME_CONFIG_INVALID');
 const requiredEnv = (env, name) => { envName(name); requireValue(typeof env[name] === 'string' && env[name].length > 0, 'RUNTIME_ENV_REQUIRED'); return env[name]; };
 
@@ -11,7 +12,7 @@ export function databaseOptions(value, role) {
     const url = new URL(value);
     requireValue(['postgres:', 'postgresql:'].includes(url.protocol) && url.hostname && url.username && url.password &&
       !url.search && !url.hash && /^\/[A-Za-z0-9_-]+$/.test(url.pathname), 'RUNTIME_DATABASE_INVALID');
-    requireValue([...runtimeRoles, 'worker_signer'].includes(role), 'RUNTIME_DATABASE_INVALID');
+    requireValue([...runtimeRoles, 'worker_signer',...launchRoles].includes(role), 'RUNTIME_DATABASE_INVALID');
     const local = ['127.0.0.1', '[::1]'].includes(url.hostname);
     return { host: url.hostname.replace(/^\[|\]$/g, ''), port: Number(url.port || 5432), database: url.pathname.slice(1),
       user: decodeURIComponent(url.username), password: decodeURIComponent(url.password), ssl: local ? false : { rejectUnauthorized: true },
