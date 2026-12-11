@@ -6,13 +6,15 @@ import { promisify } from 'node:util';
 import { draftPolicy } from '../../../base44/shared/solRewards/policy.js';
 import { requireValue } from '../../../base44/shared/solRewards/primitives.js';
 import { hostRoles } from './host-migrations.js';
+import { launchDomain } from './host-domain.js';
 const execute = promisify(execFile);
 const secret = () => randomBytes(32).toString('hex');
 
 // Run on the target host. Refuses an existing directory: credentials and sealed
 // inventory must never be silently rotated by a second setup command.
-export async function prepareHost(directory) {
+export async function prepareHost(directory,{ domain = 'launch.example.invalid' } = {}) {
   requireValue(isAbsolute(directory) && normalize(directory) === directory,'HOST_DIRECTORY_REQUIRED');
+  launchDomain(domain);
   await mkdir(directory,{ mode: 0o700 });
   const paths = [directory];
   async function folder(name) { const path = join(directory,name); await mkdir(path,{ mode: 0o700 }); paths.push(path); }
@@ -42,8 +44,8 @@ export async function prepareHost(directory) {
   await envFile('worker.env',{ ...rpc,...environmentFor(worker),SOL_REWARDS_OPERATOR_TOKEN: operatorToken,SOL_REWARDS_SIGNER_TOKEN: workerToken });
   await envFile('worker-signer.env',{ ...rpc,...environmentFor(workerSigner),SOL_REWARDS_SIGNER_TOKEN: workerToken,WORKER_WALLET: '' });
   await envFile('migration.env',{ SOL_REWARDS_MIGRATION_DATABASE_URL: `postgresql://postgres:${password}@database:5432/bullpad` });
-  await envFile('proxy.env',{ BULLPAD_LAUNCH_DOMAIN: 'launch.example.invalid' });
-  await envFile('base44-launch-secrets.env',{ SOL_REWARDS_LAUNCH_URL: 'https://launch.example.invalid',SOL_REWARDS_LAUNCH_TOKEN: gatewayToken });
+  await envFile('proxy.env',{ BULLPAD_LAUNCH_DOMAIN: domain });
+  await envFile('base44-launch-secrets.env',{ SOL_REWARDS_LAUNCH_URL: `https://${domain}`,SOL_REWARDS_LAUNCH_TOKEN: gatewayToken });
   // Private self-signed trust anchor for this database only. Node verifies the
   // database DNS SAN using the explicitly mounted certificate.
   await execute('openssl',['req','-x509','-newkey','rsa:3072','-nodes','-sha256','-days','365',

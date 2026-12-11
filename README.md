@@ -3,7 +3,7 @@
 **The Bull Pad** is a Solana launchpad focused on token buybacks and permanent supply burns. The new SOL launch flow is implemented on this development branch and stays disabled until its hosting and policy configuration are deployed; wallet-based profiles, the social feed, and supported creator metadata editing remain available.
 
 - **Repository:** [doji0x/BEAR-Launchpad](https://github.com/doji0x/BEAR-Launchpad)
-- **Published app:** [solvalidate.base44.app](https://solvalidate.base44.app)
+- **Production website:** [usebullpad.fun](https://usebullpad.fun)
 
 ## SOL rewards implementation
 
@@ -16,6 +16,8 @@ The [worker signing follow-up](docs/sol-rewards/worker-env-custody.md) adds serv
 The [P6 runtime follow-up](docs/sol-rewards/p6-runtime.md) adds separate private signer/coordinator processes, authenticated operator endpoints and a durable scheduler with fixed cycle identities, fenced wallet leases and fair source/binding traversal. It retains disabled execution defaults and the existing verified cash, signing and settlement boundaries. The public launch gateway, mint custody, external audit operations and production acceptance remain pending.
 
 The [P7 official-first launch integration](docs/sol-rewards/p7-live-launch.md) adds the authenticated Base44 gateway, server-issued wallet challenges, independent browser SDK review, restricted mint signing and recovery. The official token is reserved from encrypted `BULL` inventory before creation; later launches require its finalized reward-lock proof. The [hosting guide](docs/sol-rewards/hosting.md) includes a private Compose deployment, TLS PostgreSQL, role-scoped migrations and separate custody processes. Hosting, Base44 linkage, real configuration, frozen lookup tables and live acceptance are still required. No official coin or production key was created by these code changes.
+
+The [production domain follow-up](docs/sol-rewards/p8-production-domain.md) records `usebullpad.fun`, the planned `launch.usebullpad.fun` gateway, recent merged recovery changes, and the remaining deployment work. Host setup now accepts the gateway hostname and includes a read-only configuration check. The live website still required a verified Base44 publish when inspected; repository merges and offline test results do not establish production readiness.
 
 ## Historical launch and reward model
 

@@ -141,11 +141,15 @@ test('actor quotas are serialized; quarantine and expiry never recycle a disclos
   await assert.rejects(f.reservations.prepare(f.args),/MINT_RESERVATION_MISMATCH/);
   await assert.rejects(f.pools.owner.query("UPDATE sol_rewards.mint_lifecycle SET phase='available' WHERE source_mint=$1",[f.intent.sourceMint]),/INVALID_MINT_PHASE_TRANSITION/);
   assert.equal((await f.reservations.reserve({ ...options,requestId: f.intent.requestId })).phase,'quarantined');
-  assert.equal((await f.reservations.retireUnsent({ requestId: f.intent.requestId,actorRef: f.args.actorRef })).phase,'retired');
+  await assert.rejects(f.reservations.retireUnsent({ requestId: f.intent.requestId,actorRef: f.args.actorRef }),/MINT_RETIREMENT_NOT_AVAILABLE/);
+  await assert.rejects(f.reservations.reserve({ ...options,requestId: crypto.randomUUID() }),/MINT_RESERVATION_LIMIT/);
+  // Only the other, still unsigned reservation can release its quota slot.
+  const other = races.find(r => r.status === 'fulfilled').value;
+  assert.equal((await f.reservations.retireUnsent({ requestId: other.requestId,actorRef: f.args.actorRef })).phase,'retired');
   await createInventoryRegistrar({ pool: f.pools.inventory })(descriptor(901));
   const replacement = await f.reservations.reserve({ ...options,requestId: crypto.randomUUID() });
   assert.notEqual(replacement.sourceMint,f.intent.sourceMint);
-  assert.equal((await f.reservations.reserve({ ...options,requestId: f.intent.requestId })).phase,'retired');
+  assert.equal((await f.reservations.reserve({ ...options,requestId: f.intent.requestId })).phase,'quarantined');
 });
 
 test('occupied mint is rejected before an approval; quarantined signed attempts cannot be retired', async t => {
@@ -157,7 +161,7 @@ test('occupied mint is rejected before an approval; quarantined signed attempts 
   const prepared = await f.reservations.prepare(f.args); prepared.transaction.sign([f.wallet]);
   await f.signer.signApproved({ ...f.signArgs,walletTransactionBase64: Buffer.from(prepared.transaction.serialize()).toString('base64') });
   f.chain.height = 501; await f.delivery({ allowBroadcast: true }).dispatchOne();
-  await assert.rejects(f.reservations.retireUnsent({ requestId: f.intent.requestId,actorRef: f.args.actorRef }),/SIGNED_MINT_RECONCILIATION_REQUIRED/);
+  await assert.rejects(f.reservations.retireUnsent({ requestId: f.intent.requestId,actorRef: f.args.actorRef }),/MINT_RETIREMENT_NOT_AVAILABLE/);
   assert.equal(await f.state(),'quarantined');
 });
 
@@ -430,10 +434,19 @@ test('browser rejects changed targets before prompting and parses SOL without fl
   const f = await fixture(t,{ prepare: false,official: true }),gateway = gatewayFor(f); let prompts = 0;
   const options = await gatewayRequest(f,gateway,{ action: 'options' });
   const client = createSolLaunchClient({ invoke: async request => { const value = await gatewayRequest(f,gateway,request); return request.action === 'reserve' ? { ...value,policy: { ...value.policy,officialMint: publicKey('attacker') } } : value; },
-    wallet: () => ({ address: f.intent.walletAddress,network: 'mainnet-beta',provider: { publicKey: f.wallet.publicKey,signMessage: () => { prompts++; } } }),loadSdk: () => { throw new Error('not reached'); },connection: () => {},persist: () => {} });
+    wallet: () => ({ address: f.intent.walletAddress,network: 'mainnet-beta',provider: { publicKey: f.wallet.publicKey,signMessage: () => { prompts++; } } }),loadSdk: async () => ({ pump,web3,spl,BN }),connection: () => {},persist: () => {} });
   await assert.rejects(client.run({ requestId: f.intent.requestId,walletAddress: f.intent.walletAddress,official: true,phase: 'local' },options),/policy changed/);
   assert.equal(prompts,0); assert.equal(solLamports('1.000000001'),'1000000001'); assert.equal(solLamports('0'),'0');
   for (const value of ['1e-9','0.0000000001','-1','01','NaN']) assert.throws(() => solLamports(value));
+});
+
+test('missing browser SDK stops before reservation or wallet authorization', async () => {
+  const calls = [],walletAddress = publicKey('sdk-unavailable-wallet');
+  const client = createSolLaunchClient({ invoke: request => { calls.push(request); throw new Error('Unexpected network request'); },
+    wallet: () => ({ address: walletAddress,network: 'mainnet-beta',provider: { publicKey: new web3.PublicKey(walletAddress),signMessage: () => { calls.push('wallet'); } } }),
+    loadSdk: () => { throw new Error('Verification SDK unavailable'); },connection: () => {},persist: () => {} });
+  await assert.rejects(client.run({ requestId: crypto.randomUUID(),walletAddress,official: true,phase: 'local' },{ launchEnabled: true }),/Verification SDK unavailable/);
+  assert.deepEqual(calls,[]);
 });
 
 test('mint custody works through the private client and paused recovery cannot create another signature', async t => {
