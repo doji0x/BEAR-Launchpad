@@ -18,6 +18,8 @@ docker compose -f services/sol-rewards/deploy/compose.yaml run --rm migrate
 
 Setup creates separate random API tokens, database login credentials, a mint wrapping secret, a private database TLS certificate, and disabled configuration files. It prints no credentials. The migrator creates restricted group/login roles and applies checksummed migrations and grants transactionally. A changed historical migration or conflicting credential stops the run. Runtime services cannot migrate the schema. Do not publish Compose's fully rendered configuration: it contains resolved environment secrets.
 
+The pinned SDK dependency graph still has npm advisories. The [dependency review](dependency-readiness.md) records the affected packages, observed runtime paths and the image's native-binding exclusion. Preserve these controls and reassess the final image before activation; passing functional tests does not mean the dependency audit is clean.
+
 ## Fill actual deployment values
 
 Edit the generated files using a secure session on the host:
