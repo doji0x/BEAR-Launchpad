@@ -2,6 +2,8 @@
 
 December 10, 2026. The worker key source is explicitly configured as the server environment variable `WORKER_WALLET`, following the project owner's instruction. This replaces the earlier requirement to select an external custody provider for the worker. It does not configure custody for the separate BULL mint inventory, change any reward policy, or activate launches, signing or broadcasting.
 
+Subsequent implementation: the [P6 runtime handoff](p6-runtime.md) adds separate private signer/coordinator processes, authenticated endpoints and the durable scheduler. The tests and outstanding hosting work below describe this earlier custody milestone; P6 records the current integration status.
+
 ## Configuration and preflight
 
 The value accepts either a base58-encoded 64-byte Solana secret key or a JSON array of exactly 64 integers from 0 through 255. The derived Ed25519 public key must match the public-key suffix stored in the secret. Seeds, malformed JSON, coerced bytes and mismatched key halves are rejected with a bounded error code. No raw parser or provider error includes the key in logs.

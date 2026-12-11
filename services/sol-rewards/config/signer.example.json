@@ -1,0 +1,11 @@
+{
+  "mode": "signer",
+  "workerAddress": "SET_APPROVED_WORKER_PUBLIC_ADDRESS",
+  "port": 8787,
+  "rpcUrlEnv": "SOL_REWARDS_RPC_URL",
+  "apiTokenEnv": "SOL_REWARDS_SIGNER_TOKEN",
+  "databaseEnv": {
+    "worker_signer": "SOL_REWARDS_SIGNER_DATABASE_URL"
+  },
+  "allowSigning": false
+}

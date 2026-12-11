@@ -5,9 +5,12 @@ export { chainEvent, publicFailure } from './audit-v1.js';
 
 // v1 is frozen in audit-v1.js. A writer release is independent of its schema:
 // add reviewed writer identities here without invalidating historical records.
-const writerVersion = 'sol-rewards/0.5.0';
-const schema2Writers = Object.freeze(['sol-rewards/0.2.0','sol-rewards/0.3.0','sol-rewards/0.4.0','sol-rewards/0.5.0']);
+const writerVersion = 'sol-rewards/0.6.0';
+const schema2Writers = Object.freeze(['sol-rewards/0.2.0','sol-rewards/0.3.0','sol-rewards/0.4.0','sol-rewards/0.5.0','sol-rewards/0.6.0']);
 const cashEvents = Object.freeze({
+  'runtime.planned': ['attemptId','purpose','amountLamports','feeLamports','rentLamports','evidenceHash'],
+  'runtime.finished': ['attemptId'],
+  'runtime.waiting': ['attemptId','verificationReason','retryClass'],
   'worker.waiting': ['attemptId','stage','verificationReason','retryClass'],
   'worker.prepared': ['attemptId','reservationId','messageHash','evidenceHash'],
   'worker.signing': ['attemptId','messageHash'],
@@ -43,7 +46,7 @@ function cashEvent(type,fields,context) {
     receiptId: uuid,requestId: uuid,reservationId: uuid,feeLamports: atomic,rentLamports: atomic,
     purpose: value => requireValue(['official','child','collection'].includes(value),'INVALID_PURPOSE') };
   for (const field of cashEvents[type]) if (validators[field]) validators[field](fields[field]);
-  const rejected=['cash.waiting','cash.reservation_rejected','history_fee.waiting','worker.waiting'].includes(type);
+  const rejected=['cash.waiting','cash.reservation_rejected','history_fee.waiting','worker.waiting','runtime.waiting'].includes(type);
   if (rejected) validateVerificationFailure(fields);
   const unavailable=type==='worker.observed'&&['SEND_UNKNOWN','READ_UNAVAILABLE','EXPIRED_HELD','RETRY_LIMIT','INVALID_APPROVAL'].includes(fields.observationCode);
   const failed=type==='worker.settled'&&fields.settlementOutcome==='failed';

@@ -13,6 +13,8 @@ The [December 9 SDK and readiness review](docs/sol-rewards/sdk-readiness-review-
 
 The [worker signing follow-up](docs/sol-rewards/worker-env-custody.md) adds server-side `WORKER_WALLET` support with exact public-address checks, durable signature recovery and separate signing/broadcast gates. The public new-launch descriptions now reflect SOL and 10/15/74/1; the rewards workflow also covers every push to main. Production integration and live acceptance remain pending.
 
+The [P6 runtime follow-up](docs/sol-rewards/p6-runtime.md) adds separate private signer/coordinator processes, authenticated operator endpoints and a durable scheduler with fixed cycle identities, fenced wallet leases and fair source/binding traversal. It retains disabled execution defaults and the existing verified cash, signing and settlement boundaries. The public launch gateway, mint custody, external audit operations and production acceptance remain pending.
+
 ## Historical launch and reward model
 
 The historical model allocates **80% of each launched coin's creator rewards to buying back that coin's own token**, then permanently burns the purchased tokens. The remaining 20% is retained in the treasury. This is a reward allocation, **not an 80% burn of the initial token supply** and not a trading tax. The historical launch UI described native-token pairing through pump.fun; historical pair support depended on the selected asset and protocol configuration. New development follows the SOL policy above; historical records retain their original policy.

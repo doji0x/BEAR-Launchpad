@@ -226,7 +226,7 @@ test('concurrent environment signing stores one custody result and one bounded a
   const rows = (await owner.query('SELECT * FROM sol_rewards.audit_events WHERE aggregate_id=$1 ORDER BY sequence', [`mainnet-beta:${row.source_mint}`])).rows;
   await verifyAuditPage(rows);
   const saved = rows.filter(r => r.envelope.eventType === 'worker.custody_saved'); assert.equal(saved.length, 1);
-  assert.equal(saved[0].envelope.serviceVersion, 'sol-rewards/0.5.0');
+  assert.equal(saved[0].envelope.serviceVersion, 'sol-rewards/0.6.0');
   assert.equal(Object.hasOwn(saved[0].envelope, 'signature'), false);
   assert.equal(JSON.stringify(rows).includes(workerEnv(f).WORKER_WALLET), false);
 });
