@@ -12,6 +12,10 @@ export function readSolLaunches(wallet) {
     return value;
   } catch { throw new Error('Saved launch history is unreadable. Restore it before creating another coin.'); }
 }
+export function removeRetiredSolLaunch(wallet,requestId) {
+  const rows = readSolLaunches(wallet);
+  localStorage.setItem(storageKey(wallet),JSON.stringify(rows.filter(item => item.requestId !== requestId)));
+}
 export function saveSolLaunch(row) {
   localStorage.setItem(storageKey(row.walletAddress),JSON.stringify([row,...readSolLaunches(row.walletAddress).filter(item => item.requestId !== row.requestId)].slice(0,100)));
   return row;

@@ -4,7 +4,12 @@ import { invokeSolLaunch,loadSolLaunchSdk,reviewConnection,readSolLaunches,saveS
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
+import { canClear, clearSolLaunch, isCleared } from '@/lib/clearSolLaunch';
+
 const messages = {
+  MINT_RESERVATION_NOT_FOUND: 'No matching server reservation was confirmed. The saved attempt was kept.',
+  MINT_RETIREMENT_NOT_AVAILABLE: 'This attempt cannot be retired. Keep it for recovery.',
+  SIGNED_MINT_RECONCILIATION_REQUIRED: 'Signing has started. Check the saved launch instead of clearing it.',
   FIRST_BUY_UNAVAILABLE: 'An initial buy is unavailable for the current protocol settings. Enter 0 to create without buying.',
   FIRST_BUY_REQUIRES_SEPARATE_APPROVAL: 'The initial buy cannot fit with creation and the reward lock. Enter 0 to create without buying.',
   BULL_INVENTORY_EMPTY: 'No BULL mint is ready. Refill the encrypted mint inventory before continuing.',
@@ -29,7 +34,7 @@ export default function SolRewardsLaunchForm({ wallet }) {
       const local = wallet.address ? readSolLaunches(wallet.address) : []; setRows(local); setStorageReady(true);
       if (wallet.address) invokeSolLaunch({ action: 'history',walletAddress: wallet.address }).then(data => {
         if (!active) return;
-        for (const remote of data.attempts || []) saveSolLaunch({ ...local.find(row => row.requestId === remote.requestId),...remote });
+        for (const remote of data.attempts || []) if (!isCleared(remote)) saveSolLaunch({ ...local.find(row => row.requestId === remote.requestId),...remote });
         setRows(readSolLaunches(wallet.address)); setHistoryReady(true);
       }).catch(() => { if (active) setError('Saved server history is unavailable. Check the original attempt before creating another coin.'); });
       else setHistoryReady(true);
@@ -73,6 +78,15 @@ export default function SolRewardsLaunchForm({ wallet }) {
     }
     return client.run(row,options);
   }
+  const [notice,setNotice] = useState('');
+  function clear(row) {
+    if (!window.confirm(`Clear ${row.name || 'this saved launch'} from this device? Any matching unsigned reservation will be retired. Server history will be kept.`)) return;
+    return run(async () => {
+      setNotice('');
+      await clearSolLaunch(row,() => walletRef.current.address);
+      if (alive.current && walletRef.current.address === row.walletAddress) { setRows(readSolLaunches(row.walletAddress)); setNotice('Unsigned attempt cleared from this device. Server history was kept.'); }
+    });
+  }
   const pending = rows.filter(row => !['finalized','retired'].includes(row.phase));
   const blocked = busy || !storageReady || !historyReady || !options?.launchEnabled || !wallet.address || wallet.network !== 'mainnet-beta' || pending.length > 0 || Boolean(options?.officialMint && !options?.officialReady);
   return <section className="space-y-4 rounded-xl border border-border bg-card p-5" aria-label="SOL rewards launch">
@@ -86,6 +100,7 @@ export default function SolRewardsLaunchForm({ wallet }) {
       <div><dt>Worker reward wallet — 90%</dt><dd className="break-all font-mono">{options.policyTemplate.workerAddress}</dd></div>
     </dl>}
     {stage && <p role="status">{stage}</p>}{error && <p role="alert" className="break-words text-sm text-destructive">{error}</p>}
+    {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
     {rows.map(row => <div key={row.requestId} className="space-y-2 border-t border-border pt-3 text-sm">
       <p>{row.name || 'Saved launch'} — {phaseLabels[row.phase] || 'Check saved status'}</p>
       {!row.metadataUri && row.phase === 'reserved' && <p>Fill in the coin details below, then continue this saved mint.</p>}
@@ -94,8 +109,8 @@ export default function SolRewardsLaunchForm({ wallet }) {
       {!['retired','finalized'].includes(row.phase) && <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" disabled={busy} onClick={() => run(() => client.check(row))}>Check saved launch</Button>
         <Button type="button" variant="outline" disabled={busy} onClick={() => run(() => continueSaved(row))}>Continue saved launch</Button>
-        {['reserved','prepared'].includes(row.phase) && <Button type="button" variant="outline" disabled={busy} onClick={() => run(() => client.retire(row))}>Retire unsigned attempt</Button>}
       </div>}
+      {canClear(row) ? <Button type="button" variant="outline" disabled={busy || !historyReady} onClick={() => clear(row)}>Clear saved attempt</Button> : <p className="text-xs text-muted-foreground">{row.phase === 'finalized' ? 'Finalized launch history is kept.' : 'This attempt is protected and cannot be cleared. Check its status for recovery.'}</p>}
     </div>)}
     <form onSubmit={launch} className="space-y-3">
       <label className="block space-y-1 text-sm"><span>Coin name</span><Input value={form.name} onChange={e => setForm({ ...form,name: e.target.value })} disabled={busy} required /></label>

@@ -165,7 +165,7 @@ export function createMintReservations({ pool, registry, maximumOutstanding = 2,
       return transaction(pool,async client => {
         const { rows: [row] } = await client.query(`SELECT r.*,s.phase FROM sol_rewards.mint_reservations r JOIN sol_rewards.mint_lifecycle s USING(source_mint)
           WHERE request_id=$1 FOR UPDATE OF s`,[requestId]);
-        requireValue(row?.actor_ref === actorRef && ['reserved','prepared','quarantined','retired'].includes(row.phase),'MINT_RETIREMENT_NOT_AVAILABLE');
+        requireValue(row?.actor_ref === actorRef && ['reserved','prepared','retired'].includes(row.phase),'MINT_RETIREMENT_NOT_AVAILABLE');
         // The immutable signing-intent table is committed before any key access.
         // Holding the lifecycle row lock prevents signing/retirement races.
         requireValue(!(await client.query('SELECT source_mint FROM sol_rewards.mint_signing_intents WHERE source_mint=$1',[row.source_mint])).rowCount,'SIGNED_MINT_RECONCILIATION_REQUIRED');
