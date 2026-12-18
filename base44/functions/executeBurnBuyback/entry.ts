@@ -26,6 +26,7 @@ export default async function(req: Request): Promise<Response> {
     if (action === 'buy' || action === 'preview' || (action === 'setEnabled' && body.enabled === true)) return Response.json({ error: PURCHASES_PAUSED }, { status: 409 });
     const db = base44.asServiceRole.entities;
     const state = await getBuybackState(db);
+    if (state.solRewards && !['status', 'recover'].includes(action)) return Response.json({ error: 'Use the SOL rewards controls. Historical automation is retired for this worker.' }, { status: 409 });
     if (action === 'setAutomation') {
       if (typeof body.enabled !== 'boolean') return Response.json({ error: 'Choose enabled or paused.' }, { status: 400 });
       // Activation is explicit. Existing wallet funds and historical receipts
@@ -35,14 +36,19 @@ export default async function(req: Request): Promise<Response> {
         if (!locked) return Response.json({ error: 'Wait for the current worker before first activation.' }, { status: 409 });
         try {
           const current = await getBuybackState(db);
+          if (current.solRewards) return Response.json({ error: 'Use the SOL rewards controls.' }, { status: 409 });
           await db.BurnBuybackState.update(current.id, { automationEnabled: true, rewardStartedAt: current.rewardStartedAt || new Date().toISOString() });
         } finally { await releaseBuybackLock(db, locked); }
-      } else await db.BurnBuybackState.update(state.id, { automationEnabled: body.enabled });
+      } else {
+        const changed = await db.BurnBuybackState.updateMany({ id: state.id, solRewards: state.solRewards === null ? null : { $exists: false } }, { $set: { automationEnabled: body.enabled } });
+        if (changed.updated !== 1) return Response.json({ error: 'Reward controls changed. Refresh before continuing.' }, { status: 409 });
+      }
       return Response.json({ enabled: body.enabled });
     }
     if (action === 'setEnabled') {
       if (typeof body.enabled !== 'boolean') return Response.json({ error: 'Choose enabled or paused.' }, { status: 400 });
-      await db.BurnBuybackState.update(state.id, { enabled: body.enabled });
+      const changed = await db.BurnBuybackState.updateMany({ id: state.id, solRewards: state.solRewards === null ? null : { $exists: false } }, { $set: { enabled: body.enabled } });
+      if (changed.updated !== 1) return Response.json({ error: 'Reward controls changed. Refresh before continuing.' }, { status: 409 });
       return Response.json({ enabled: body.enabled });
     }
     const rpcUrl = secrets.get('SOLANA_RPC_URL');
@@ -75,7 +81,7 @@ export default async function(req: Request): Promise<Response> {
     let claim = null, claimError = '';
     try { claim = await quoteSolRewards(ctx); }
     catch (error) { claimError = error.message || 'Unable to read the Burn fee escrow.'; }
-    return Response.json({ burnMint, solMint, wallet: wallet.publicKey.toBase58(), signerVerified: true, purchasesPaused: true, claimUiVersion: 1, rewardCycleVersion: 1,
+    return Response.json({ burnMint, solMint, wallet: wallet.publicKey.toBase58(), signerVerified: true, purchasesPaused: true, claimUiVersion: 1, rewardCycleVersion: 1, legacyRetired: Boolean(latestState.solRewards),
       automation: await rewardCycleStatus(db, latestState),
       state: { enabled: false, configuredEnabled: latestState.enabled, locked: Date.parse(latestState.lockUntil) > Date.now(), lastRunAt: latestState.lastRunAt, lastOutcome: latestState.lastOutcome, lastError: latestState.lastError },
       walletBalance: String(balance), availableSol: String(available > 0n ? available : 0n), gasReserve: String(gasReserve), minimumBuy: String(minimumBuy),

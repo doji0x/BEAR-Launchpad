@@ -1,0 +1,19 @@
+{
+  "name": "SolRewardReceipt",
+  "type": "object",
+  "properties": {
+    "attemptId": { "type": "string" },
+    "signature": { "type": "string" },
+    "sourceMint": { "type": "string" },
+    "purpose": { "type": "string", "enum": ["collection", "official", "child"] },
+    "outcome": { "type": "string", "enum": ["succeeded", "failed", "expired"] },
+    "receipt": { "type": "object", "description": "Finalized transaction evidence, qualified rewards, purchases, burns, fees and rent. No private key or signed transaction bytes." }
+  },
+  "required": ["attemptId", "signature", "sourceMint", "purpose", "outcome", "receipt"],
+  "rls": {
+    "read": { "user_condition": { "role": "admin" } },
+    "create": { "user_condition": { "role": "admin" } },
+    "update": { "user_condition": { "role": "admin" } },
+    "delete": { "user_condition": { "role": "admin" } }
+  }
+}

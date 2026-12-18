@@ -38,7 +38,8 @@ async function mount(t, { initial = null, automation = null } = {}) {
   const state = { receipt: initial, claims: [], failStatus: false, failClaim: false, delayClaim: null, queries: [], automation, toggles: [] };
   globalThis.claimTestApi = {
     auth: { me: async () => ({ role: 'admin' }) },
-    functions: { invoke: async (_, payload) => {
+    functions: { invoke: async (name, payload) => {
+      if (name === 'solRewardsWorker') return { data: { configured: false, enabled: false, sources: [], history: [] } };
       if (payload.action === 'status') {
         state.queries.push(payload);
         if (state.failStatus) throw new Error('RPC status unavailable');
@@ -64,6 +65,9 @@ async function mount(t, { initial = null, automation = null } = {}) {
   let view;
   await act(async () => { view = create(React.createElement(QueryClientProvider, { client }, React.createElement(MemoryRouter, null, React.createElement(AdminBuybacks)))); });
   t.after(async () => { await act(async () => view.unmount()); client.clear(); });
+  await flush();
+  // Historical controls load only after the operator opens the recovery section.
+  await act(async () => view.root.findByType('details').props.onToggle({ currentTarget: { open: true } }));
   await flush();
   return { view, state, client };
 }
