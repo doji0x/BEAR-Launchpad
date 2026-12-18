@@ -3,7 +3,7 @@ import { usePhantomWallet } from '@/contexts/PhantomWalletContext';
 import { initialLaunchInput, invokeLaunch, readLaunches, persistLaunch } from '@/lib/unifiedLaunch';
 import { checkLaunch } from '@/lib/launchExecution';
 
-export default function useUnifiedLaunch() {
+export default function useUnifiedLaunch(enabled = true) {
   const wallet = usePhantomWallet(), lock = useRef(false), alive = useRef(true), addressRef = useRef(wallet.address);
   addressRef.current = wallet.address;
   const [input, setInput] = useState(initialLaunchInput), [file, setFile] = useState(null), [attempts, setAttempts] = useState([]);
@@ -19,6 +19,7 @@ export default function useUnifiedLaunch() {
     return row;
   };
   useEffect(() => {
+    if (!enabled) return;
     let active = true;
     invokeLaunch({ action: 'options' }).then(data => {
       if (!active) return;
@@ -26,10 +27,10 @@ export default function useUnifiedLaunch() {
       setInput(current => ({ ...current, quoteMint: data.pairs?.some(pair => pair.mint === current.quoteMint) ? current.quoteMint : data.pairs?.[0]?.mint || '' }));
     }).catch(reason => active && setError(reason.response?.data?.error || reason.message)).finally(() => active && setOptionsLoading(false));
     return () => { active = false; };
-  }, []);
+  }, [enabled]);
   useEffect(() => {
     let active = true; setAttempts([]); setResult(null); setRecovery(null);
-    if (!wallet.address) { setHistoryLoading(false); return; }
+    if (!enabled || !wallet.address) { setHistoryLoading(false); return; }
     setHistoryLoading(true);
     const load = async () => {
       const local = readLaunches(wallet.address);
@@ -41,7 +42,7 @@ export default function useUnifiedLaunch() {
     };
     load().catch(reason => active && setError(reason.response?.data?.error || reason.message)).finally(() => active && setHistoryLoading(false));
     return () => { active = false; };
-  }, [wallet.address]);
+  }, [enabled, wallet.address]);
   const guarded = async (task, requireMainnet = true) => {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError('');
