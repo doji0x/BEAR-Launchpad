@@ -14,7 +14,7 @@ This plan supersedes the earlier BEAR-paired 80/20 proposal. It implements the u
 | --- | --- |
 | Pair | Every new supported launch is SOL-paired. Use the SDK's native-SOL representation and normalize the curve's default quote key to WSOL when deriving accounts. |
 | Pump recipients | Exactly two: treasury 1,000 bps; dedicated worker 9,000 bps. |
-| Treasury | `2VxQDDJc5TJr8axa3pnP1SzE6Mko3EcHUvLNrNhh7Nng` |
+| Treasury | `5ZuV8eqkvzYFVEKbLvGBdexL2tFv7E5BCd2HZpjqbdg` |
 | Allocation of collected creator rewards | 10% treasury; 15% official-coin buy and burn; 74% originating-coin buy and burn; 1% operating reserve. |
 | Official mint | Unset. The previous BEAR mint is explicitly not approved. Obtain the exact public mint before activation. |
 | Worker | One recoverable managed signer initially; no private-key worker wallet per child coin. Its production public address is still required. |

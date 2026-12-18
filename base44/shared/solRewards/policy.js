@@ -1,6 +1,6 @@
 import { address, atomic, canonicalJson, exactKeys, freezeDeep, MAX_U64, requireValue, RewardError, sha256 } from './primitives.js';
 
-export const TREASURY = '2VxQDDJc5TJr8axa3pnP1SzE6Mko3EcHUvLNrNhh7Nng';
+export const TREASURY = '5ZuV8eqkvzYFVEKbLvGBdexL2tFv7E5BCd2HZpjqbdg';
 export const SOL_MINT = 'So11111111111111111111111111111111111111112';
 const rejectedOfficialMint = '49PU6ENTpYc3zkhgCruzCSBzgVAdix5muP2oVzRGpump';
 const fixed = {

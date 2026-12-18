@@ -8,7 +8,7 @@ All **creator rewards attributable to each supported new coin** on its Pump bond
 
 | Recipient | Basis points |
 | --- | ---: |
-| `2VxQDDJc5TJr8axa3pnP1SzE6Mko3EcHUvLNrNhh7Nng` | 1000 |
+| `5ZuV8eqkvzYFVEKbLvGBdexL2tFv7E5BCd2HZpjqbdg` | 1000 |
 | Configured dedicated worker public key | 9000 |
 
 This includes old-style fees already in creator vaults and newer fees waiting to be swept. It does not mean that Pump protocol fees, LP income, holder-reward distributions, cashback or fees on unrelated third-party pools belong to this system. Disable holder-reward, cashback, mayhem and custom/social recipient choices in the new supported launch policy. Keep legacy unsupported coins outside the automated registry.

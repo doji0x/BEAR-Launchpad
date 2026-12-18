@@ -1,7 +1,7 @@
 // Independent browser-side review. Call with the pinned Pump 4.1.0 SDK and the
 // locally approved intent/policy; do not use a server-returned policy as approval.
 // This module never signs, submits, imports backend code, or activates a route.
-const treasury = '2VxQDDJc5TJr8axa3pnP1SzE6Mko3EcHUvLNrNhh7Nng';
+const treasury = '5ZuV8eqkvzYFVEKbLvGBdexL2tFv7E5BCd2HZpjqbdg';
 const pumpProgram = '6EF8rrecthR5Dkzon8Nwu78hRvfCKubJ14M5uBEwF6P';
 const feeProgram = 'pfeeUxB6jkeY1Hxd7CsFCAjcbHA9rWtchMGdZ6VojVZ';
 const mainnetGenesis = '5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d';
