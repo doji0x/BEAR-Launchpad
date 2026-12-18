@@ -5,10 +5,10 @@ import { rewardFixture } from './reward-fixtures.js';
 import { lockSnapshot, lookupTable, web3, spl, key, blockhash, BN } from './launch-fixtures.js';
 
 // SDK-encoded transaction and RPC metadata. No live execution is claimed.
-export async function fundingFixture({ curveFee = 10000n,poolFee = 0n,graduated = false,openingAuthority = 0,openingAta = 0,externalFunding = 0n,forwarded = poolFee,donation = 0n,fixture,slot = 200 } = {}) {
+export async function fundingFixture({ curveFee = 10000n,poolFee = 0n,graduated = false,openingAuthority = 0,openingAta = 0,externalFunding = 0n,forwarded = poolFee,donation = 0n,fixture,slot = 200,payer = web3.Keypair.generate() } = {}) {
   const total=curveFee+(graduated ? forwarded : 0n)+donation, treasury=total/10n, worker=total-treasury;
   const f=await rewardFixture({ fixture,slot,amount: worker,treasury }), snapshot=await lockSnapshot(f,graduated);
-  const payer=web3.Keypair.generate(),mint=key(f.intent.sourceMint),config=pump.feeSharingConfigPda(mint),vault=pump.creatorVaultPda(config),authority=pump.ammCreatorVaultPda(config);
+  const mint=key(f.intent.sourceMint),config=pump.feeSharingConfigPda(mint),vault=pump.creatorVaultPda(config),authority=pump.ammCreatorVaultPda(config);
   const ata=spl.getAssociatedTokenAddressSync(spl.NATIVE_MINT,authority,true,spl.TOKEN_PROGRAM_ID);
   const pool=pump.canonicalPumpPoolPdaWithQuote(mint,spl.NATIVE_MINT),poolAta=spl.getAssociatedTokenAddressSync(spl.NATIVE_MINT,pool,true,spl.TOKEN_PROGRAM_ID);
   const common={ payer: payer.publicKey,mint,quoteMint: spl.NATIVE_MINT,quoteTokenProgram: spl.TOKEN_PROGRAM_ID };

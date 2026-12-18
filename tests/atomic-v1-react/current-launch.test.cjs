@@ -20,7 +20,7 @@ const flatten = node => typeof node === 'string' ? node : (Array.isArray(node) ?
 const deferred = () => { let resolve; const promise = new Promise(done => { resolve = done; }); return { promise, resolve }; };
 
 async function harness(t, options = {}) {
-  const effects = [], reads = [], data = new Map();
+  const effects = [], reads = [], hostedReads = [], data = new Map();
   const blocked = name => (...args) => { effects.push({ name, args }); throw new Error(`Forbidden side effect: ${name}`); };
   const provider = new EventEmitter();
   Object.assign(provider, {
@@ -84,7 +84,7 @@ async function harness(t, options = {}) {
       if (name === '@/lib/AuthContext') return { AuthProvider: ({ children }) => children, useAuth: () => auth };
       if (name === '@/api/base44Client') return { base44: api };
       if (name === '@/lib/solRewardsBrowser') return {
-        invokeSolLaunch: async body => { if (body.action === 'history') return { attempts: [] }; assert.equal(body.action,'options'); if (options.settingsGate) await options.settingsGate.promise; return { launchEnabled: false }; },
+        invokeSolLaunch: async body => { hostedReads.push(body); if (body.action === 'history') return { attempts: [], historyVerified: false }; assert.equal(body.action,'options'); if (options.settingsGate) await options.settingsGate.promise; if (options.settingsError) throw new Error('Unavailable'); return { launchEnabled: false, hosted: true }; },
         loadSolLaunchSdk: blocked('new launch SDK'),reviewConnection: blocked('review RPC'),readSolLaunches: () => [],
         saveSolLaunch: blocked('new launch storage'),uploadSolMetadata: blocked('new launch upload'),
       };
@@ -94,7 +94,7 @@ async function harness(t, options = {}) {
       if (name === 'tweetnacl') return { sign: { detached: { verify: blocked('signature verification') } } };
       if (name === '@/hooks/useUnifiedLaunch') {
         const useLaunch = load('src/hooks/useUnifiedLaunch.js').default;
-        return { __esModule: true, default: () => { current = useLaunch(); return current; } };
+        return { __esModule: true, default: (...args) => { current = useLaunch(...args); return current; } };
       }
       if (name === 'lucide-react') return new Proxy({}, { get: () => () => null });
       if (name.endsWith('/ui/button')) return { Button: ({ asChild, variant, size, ...props }) => React.createElement('button', props) };
@@ -126,7 +126,7 @@ async function harness(t, options = {}) {
   });
   const App = load('src/App.jsx').default;
   await act(async () => { view = Renderer.create(React.createElement(App)); });
-  return { view, state: () => current, reads, data, provider,
+  return { view, state: () => current, reads, hostedReads, data, provider,
     text: () => flatten(view.toJSON()),
     submit: () => view.root.findByType('form').props.onSubmit({ preventDefault() {} }),
     button: () => view.root.findAllByType('button').find(node => node.props.type === 'submit') };
@@ -137,7 +137,8 @@ for (const route of ['/launch-coin', '/launch', '/atomic-v1']) {
     const h = await harness(t, { route });
     assert.equal(h.button().props.disabled, true);
     assert.match(h.text(), /New launches are paused/);
-    assert.match(h.text(), /10% to treasury, 15% to official-coin buy and burn, 74% to launched-coin buy and burn, and 1%/);
+    assert.match(h.text(), /10% of creator rewards to treasury and 90% to the worker/);
+    assert.match(h.text(), /15% of gross rewards to the official coin’s buy and burn, 74% to this coin’s buy and burn, and 1%/);
     assert.match(h.text(), /New coins pair with SOL/);
     assert.doesNotMatch(h.text(), /80%/);
     await act(async () => { await h.submit(); await h.submit(); });
@@ -145,7 +146,7 @@ for (const route of ['/launch-coin', '/launch', '/atomic-v1']) {
     assert.deepEqual(h.reads.map(row => row.action), ['options']);
   });
 }
-for (const role of ['anonymous', 'user']) {
+for (const role of ['anonymous']) {
   test(`${role} cannot mount the admin launch page through any launch alias`, async t => {
     for (const route of ['/launch-coin', '/launch', '/atomic-v1']) await t.test(route, async t => {
       const h = await harness(t, { route, role });
@@ -156,12 +157,32 @@ for (const role of ['anonymous', 'user']) {
     });
   });
 }
+test('signed-in users can review every launch alias without accessing historical admin actions', async t => {
+  for (const route of ['/launch-coin', '/launch', '/atomic-v1']) await t.test(route, async t => {
+    const h = await harness(t, { route, role: 'user' });
+    assert.equal(h.button().props.disabled, true);
+    assert.match(h.text(), /Launch paused/);
+    assert.deepEqual(h.reads, []);
+    assert.deepEqual(h.hostedReads.map(row => row.action), ['options']);
+    await act(async () => h.state().launch({ preventDefault() {} }));
+    assert.deepEqual(h.reads, []);
+  });
+});
+test('paused readiness can be refreshed without signing or changing saved history', async t => {
+  const h = await harness(t, { role: 'user' });
+  const refresh = h.view.root.findAllByType('button').find(node => flatten(node.toJSON?.() || node.props.children) === 'Refresh readiness');
+  await act(async () => refresh.props.onClick());
+  assert.deepEqual(h.hostedReads.map(row => row.action), ['options', 'options']);
+  assert.equal(h.button().props.disabled, true);
+});
 test('loading and failed settings keep the form disabled', async t => {
   const gate = deferred(), h = await harness(t, { settingsGate: gate, settingsError: true });
   assert.equal(h.button().props.disabled, true);
   await act(async () => gate.resolve());
   assert.equal(h.button().props.disabled, true);
   assert.match(h.text(), /Settings unavailable/);
+  assert.match(h.text(), /BASE44 \/ UNAVAILABLE/);
+  assert.equal(flatten(h.button().props.children), 'Launch unavailable');
 });
 test('direct hook calls cannot revive creation, reward editing or deletion even with stale enabled settings', async t => {
   const h = await harness(t, { connected: true, settings: { launchEnabled: true, fixedRewardPolicy: true } });

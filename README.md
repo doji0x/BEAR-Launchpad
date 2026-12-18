@@ -1,11 +1,21 @@
 # The Bull Pad
 
-**The Bull Pad** is a Solana launchpad focused on token buybacks and permanent supply burns. The new SOL launch flow is implemented on this development branch and stays disabled until its hosting and policy configuration are deployed; wallet-based profiles, the social feed, and supported creator metadata editing remain available.
+**The Bull Pad** is a Solana launchpad focused on token buybacks and permanent supply burns. Rewards run in Base44 backend functions and its five-minute workflow. The current launch handler deliberately pauses new coin creation; wallet-based profiles, the social feed, saved transaction checks, and supported creator metadata editing remain available.
 
 - **Repository:** [doji0x/BEAR-Launchpad](https://github.com/doji0x/BEAR-Launchpad)
 - **Production website:** [usebullpad.fun](https://usebullpad.fun)
 
-## SOL rewards implementation
+## Current Base44 rewards workflow
+
+The [Base44 automation guide](docs/sol-rewards/base44-automation.md) describes the current runtime and deployment checks. `/admin/buybacks` connects to `solRewardsWorker` for existing locked coins, source enrollment, spending limits, pause/resume and verified receipts. The existing **Burn Buyback Sweep** workflow calls `runBurnRewardCycle` every five minutes. After an admin verifies the new settings, that handler uses the Base44 SOL worker; existing historical records stay intact.
+
+Creator rewards are locked to **10% treasury / 90% worker**. The worker divides qualified receipts into **15% of gross rewards for the official coin's buy and burn, 74% for the source coin's buy and burn, and 1% for operations**. Each purchase and its exact burn are one atomic transaction. Deposits and unverified vault balances never increase purchase budgets.
+
+New settings start paused. Saving code, merging a PR, or publishing the frontend does not establish that the deployed workflow and on-chain configuration have passed live acceptance. These changes do not send a mainnet transaction or enable automation.
+
+## Implementation history (external service)
+
+The milestones below document the earlier standalone service in `services/sol-rewards`. Its hosting instructions are historical alternatives, **not prerequisites for the current Base44 rewards runtime**. Its tested chain-verification modules are now shared with the Base44 worker.
 
 The [SOL rewards implementation plan](docs/sol-rewards/implementation-plan.md) specifies the next release: SOL pairs, locked 10% treasury / 90% worker recipients, 15% official-coin buy-and-burn, 74% originating-coin buy-and-burn, 1% operations, exact `BULL` mint suffixes, and durable audit/recovery logging. It supersedes the earlier 80/20 target for new development. The [implementation handoff](services/sol-rewards/README.md) covers the P1 ledger/audit foundation, P2 atomic locking/verifier, P3 encrypted BULL inventory, restricted signing and saved-transaction recovery, and P4 payout verification/history recovery. Legacy creation and reward-edit routes return 410 on this branch; saved status checks remain. The [P3 implementation and path review](docs/sol-rewards/p3-implementation.md) separates tested code from the remaining custody, live-chain, gateway and wallet gates. The [P4 path review](docs/sol-rewards/p4-implementation.md) records the unsigned collection builder, payout proofs, durable history cursors and the remaining funding-provenance/cash-reservation gate. [Conservative funding controls](docs/sol-rewards/p4-funding-controls.md) separately qualify supported creator-sweep fees while retaining unknown funds and rent as held amounts. Unsigned shared cash reservations are implemented; financial activation remains disabled; the historical worker described below has not been migrated. This branch has not been deployed.
 
@@ -25,20 +35,18 @@ The historical model allocates **80% of each launched coin's creator rewards to 
 
 Buybacks and burns do not guarantee price appreciation, liquidity, or a coin's survival.
 
-### Current implementation and deployment boundaries
+### Historical controls and current launch boundary
 
-The site branding, per-coin reward messaging, and admin-only launch route do not change the on-chain reward policy.
-
-- The existing reward worker is **single-mint**, not an automatic service for every newly launched coin. Per-coin automation requires isolated mint-specific reward sources, accounting, cycles, and authorization before activation.
-- The buyback worker still targets its previously configured mint. The site rename does not change that mint or redirect rewards. Verify the configured mint before activating automation.
-- `/launch-coin` requires a signed-in admin in the frontend. `/launch` and `/atomic-v1` redirect through that guarded route. This branch authenticates historical launch handlers before privileged work and retires creation/reward-edit routes while the new atomic-lock gateway is completed. Hosted enforcement requires coordinated redeployment; locally verified code is not evidence that an existing coin is locked.
-- Automation is explicitly enabled or paused through the admin dashboard. A scheduled check does not guarantee transaction completion within that interval.
+- Historical 80/20 records and recovery remain under **Historical buybacks and recovery** in the admin dashboard. They load only when opened.
+- New SOL automation requires a verified, permanently locked two-recipient configuration for each enrolled coin. Registering a coin checks its existing lock; it does not alter its recipients.
+- `/launch-coin` accepts signed-in users. `/launch` and `/atomic-v1` redirect through that sign-in guard. Historical launch status is admin-only. The current `solRewardsLaunch` backend rejects creation/signing mutations with `HOSTED_LAUNCH_PAUSED`.
+- Base44 mint reservation, durable launch signing/recovery and automatic enrollment from a successful new launch still need integration before that launch pause can be lifted. Do not infer those capabilities from the standalone service or an enabled rewards worker.
 
 ## App features
 
-- **Admin coin launch:** `/launch-coin` connects to the new admin-only gateway. Missing or disabled deployment configuration keeps the form paused. When explicitly enabled, the official coin launches first through Phantom, with an atomic 10%/90% reward lock. Historical status access remains separate.
+- **Coin launch:** `/launch-coin` shows readiness, paused/unavailable states and saved transaction checks for signed-in users. Refreshing readiness also retries saved history. Creation stays disabled until the backend supplies verified launch readiness.
 - **Admin V1 console:** `/admin/v1-launch` preserves authorized historical status access. New V1 creation/signing is retired on this branch.
-- **Reward operations:** `/admin/buybacks` exposes claim status, reward-funded cycles, receipts, pause/resume controls, and recovery for the configured mint. Manual escrow claims stay in the treasury and do not automatically fund the reward cycle.
+- **Reward operations:** `/admin/buybacks` exposes the Base44 multi-coin worker, exact per-source budgets, held funds, transaction receipts, settings and pause/resume controls. Historical escrow recovery remains available separately.
 - **Creator metadata editing:** `/edit-coin` supports authorized updates for eligible launches using the launching wallet's signed request. Served metadata changes do not rewrite immutable chain history or force external caches to refresh.
 - **Community:** Wallet-based profiles and a social feed are available at `/profile/:wallet` and `/feed`.
 
@@ -48,7 +56,7 @@ Legacy inscription and verification tools remain in the repository, but they are
 
 The existing reward cycle budgets purchases from eligible, finalized, mint-specific reward receipts, never from the wallet's total SOL balance. Deposits, historical wallet funds, pooled creator rewards, and reclaimed rent must not increase the purchase budget. Network fees and account rent use a separately funded operating reserve.
 
-Claim, purchase, burn, and optional empty-account cleanup are separate transactions. Pending receipts are reconciled before new transactions are prepared; uncertain submissions must not trigger duplicate purchases. Keep persisted receipts and cycle state intact when resuming interrupted work.
+The current worker claims rewards in one transaction, then purchases and burns each allocation atomically. The historical worker used separate claim, purchase, burn and optional cleanup transactions. Both preserve pending signatures for recovery. The current Base44 worker stores signed bytes and source accounting in one conditional entity update before submission, then waits for finalized receipt proof before crediting or spending a budget.
 
 Detailed operational documentation:
 
@@ -74,16 +82,16 @@ Historical backend names such as `BurnRewardCycle`, `BurnBuybackState`, and `run
 
 ## Development
 
-Install dependencies and start the frontend with Node.js and npm:
+Install dependencies with Node.js and npm, then use the Base44 CLI for the linked backend and frontend:
 
 ```bash
-npm install
-npm run dev
+npm ci
+base44 dev
 ```
 
-Use a Base44 environment linked to this application for authentication, stored records, backend functions, and workflows. Configure credentials securely in app secrets; never commit wallet private keys, RPC credentials, GitHub tokens, or AI API keys.
+Use `npm run dev` only for frontend work against an already hosted backend. Use a Base44 environment linked to this application for authentication, stored records, backend functions, and workflows. Configure credentials securely in app secrets; never commit wallet private keys, RPC credentials, GitHub tokens, or AI API keys.
 
-Existing secrets include `SOLANA_RPC_URL`, `ADMIN_MINT_WALLET_SECRET_KEY`, and `MINT_WALLET_SECRET_KEY`, plus credentials for optional Astra and legacy inscription tools. Mainnet operations require correctly configured RPC access, authorized signers, and sufficient operating funds.
+Current rewards use `SOLANA_RPC_URL` and `WORKER_WALLET`. Historical features use `ADMIN_MINT_WALLET_SECRET_KEY` and `MINT_WALLET_SECRET_KEY`, plus credentials for optional Astra and legacy inscription tools. Mainnet operations require correctly configured RPC access, authorized signers, and sufficient operating funds.
 
 Available checks:
 

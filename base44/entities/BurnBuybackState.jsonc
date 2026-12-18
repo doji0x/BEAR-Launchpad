@@ -2,6 +2,18 @@
   "name": "BurnBuybackState",
   "type": "object",
   "properties": {
+    "solRewards": {
+      "type": "object",
+      "description": "Base44 SOL rewards configuration, per-mint accounting and the single authoritative saved transaction. Server controlled."
+    },
+    "solRewardsRevision": {
+      "type": "number",
+      "description": "Conditional-update revision for the hosted rewards state."
+    },
+    "solRewardsEnabled": {
+      "type": "boolean",
+      "default": false
+    },
     "key": {
       "type": "string"
     },

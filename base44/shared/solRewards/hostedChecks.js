@@ -39,7 +39,7 @@ export async function readiness(worker) {
     hosted:true,launchEnabled:false,officialReady:false,policyTemplate:validated?.policy,
     reason:policy.workerAddress === TREASURY
       ? 'The 10% treasury and 90% buy-and-burn worker must be different wallets. They currently resolve to the same address. No transaction will be sent.'
-      : 'Base44 needs a dedicated BULL mint key and a protected record of each signing attempt. The previous server’s records have not been imported. No transaction will be sent.',
+      : 'New launches are paused while mint reservation and signing recovery are completed. You can review saved transaction status below.',
     checks:[
       {label:networkLabel,ok:mainnet},
       {label:walletLabel,ok:Boolean(validated && policy.workerAddress)},

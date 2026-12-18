@@ -15,6 +15,7 @@ export function createClaimRunner({ getBuybackState, settleBuyback, acquireBuyba
     const token = locked.lockToken;
     const patch = { lastError: '', lastOutcome: '' };
     try {
+      if (locked.solRewards && action !== 'recover') return { skipped: true, reason: 'Use the SOL rewards controls. Historical claims are retired for this worker.' };
       if (locked.wallet && locked.wallet !== wallet.publicKey.toBase58()) throw new Error('The configured signing wallet changed. Reconcile existing buybacks before switching wallets.');
       await db.BurnBuybackState.update(state.id, { wallet: wallet.publicKey.toBase58() });
       if (action === 'recover') {

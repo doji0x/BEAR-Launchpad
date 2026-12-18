@@ -34,12 +34,12 @@
           "then": "end",
           "x-base44": {
             "title": "Claim, buy and burn verified rewards",
-            "description": "Resume saved work and spend only 80% of finalized Burn reward receipts."
+            "description": "Resume the saved transaction, claim locked SOL rewards, and buy and burn both allocations. Uses the configured Base44 SOL worker; historical records keep their original policy."
           }
         }
       }
     ]
   },
   "name": "Burn Buyback Sweep",
-  "description": "Every five minutes: claim Burn rewards, buy with the verified 80% allocation, burn purchased tokens, and recover empty-account rent. Requires automationEnabled."
+  "description": "Every five minutes: run the configured Base44 claim, buy and burn worker. SOL mode uses locked 10% treasury / 90% worker shares with 15% official-token burns, 74% source-token burns and 1% operations. Requires explicit automation activation."
 }

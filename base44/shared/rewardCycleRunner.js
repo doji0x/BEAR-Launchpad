@@ -31,6 +31,7 @@ export function createRewardCycleRunner({ getBuybackState, acquireBuybackLock, r
     try {
       while (now() < deadline) {
         const state = await lease();
+        if (state.solRewards) return { skipped: true, reason: 'The Base44 SOL rewards worker owns this treasury.' };
         claimAssert(!state.wallet || state.wallet === CLAIM_WALLET, 'Reward wallet changed.');
         const rows = await allWalletRecords(db);
         const pending = rows.filter(row => row.status === 'pending');
