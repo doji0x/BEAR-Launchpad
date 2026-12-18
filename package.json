@@ -13,7 +13,7 @@
     "test:frontend": "node --test tests/atomic-v1-ui/*.test.cjs tests/atomic-v1-react/*.test.cjs && tsc -p tests/frontend/jsconfig.json"
   },
   "dependencies": {
-    "@base44/sdk": "^0.8.65",
+    "@base44/sdk": "^0.8.67",
     "@base44/vite-plugin": "^1.0.56",
     "@bullpad/pump-sdk": "npm:@pump-fun/pump-sdk@4.1.0",
     "@coral-xyz/anchor": "0.31.1",
