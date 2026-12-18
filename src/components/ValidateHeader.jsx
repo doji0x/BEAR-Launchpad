@@ -7,11 +7,11 @@ import { useAuth } from '@/lib/AuthContext';
 
 /** @param {{ onLearn?: React.MouseEventHandler<HTMLButtonElement> }} props */
 export default function ValidateHeader({ onLearn }) {
-  const { user, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
   return <header className="sticky top-0 z-40 border-b border-border/60 bg-background/80 backdrop-blur-xl">
     <div className="mx-auto flex h-14 max-w-2xl items-center justify-between px-4">
       <BrandIdentity header />
-      <div className="flex items-center gap-2">{isAuthenticated && user?.role === 'admin' && <Link to="/launch-coin" className="block h-8 rounded-full border border-primary/40 bg-primary/10 px-3 text-xs font-medium leading-8 text-primary transition hover:border-primary">Create coin</Link>}<a href="https://github.com/doji0x/BEAR-Launchpad" target="_blank" rel="noreferrer" aria-label="Documentation" className="hidden h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition hover:border-primary/50 hover:text-foreground sm:flex"><Github className="h-4 w-4" /></a>{onLearn && <button onClick={onLearn} aria-label="How it works" className="hidden h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition hover:border-primary/50 hover:text-foreground sm:flex"><Info className="h-4 w-4" /></button>}<MobileMenuSheet showLabel={false} triggerClassName="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground transition hover:border-primary/50 hover:text-primary" /></div>
+      <div className="flex items-center gap-2">{isAuthenticated && <Link to="/launch-coin" className="block h-8 rounded-full border border-primary/40 bg-primary/10 px-3 text-xs font-medium leading-8 text-primary transition hover:border-primary">Create coin</Link>}<a href="https://github.com/doji0x/BEAR-Launchpad" target="_blank" rel="noreferrer" aria-label="Documentation" className="hidden h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition hover:border-primary/50 hover:text-foreground sm:flex"><Github className="h-4 w-4" /></a>{onLearn && <button onClick={onLearn} aria-label="How it works" className="hidden h-8 w-8 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition hover:border-primary/50 hover:text-foreground sm:flex"><Info className="h-4 w-4" /></button>}<MobileMenuSheet showLabel={false} triggerClassName="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-card text-foreground transition hover:border-primary/50 hover:text-primary" /></div>
     </div>
   </header>;
 }

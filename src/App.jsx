@@ -20,8 +20,8 @@ import Login from '@/pages/Login';
 import Register from '@/pages/Register';
 import ForgotPassword from '@/pages/ForgotPassword';
 import ResetPassword from '@/pages/ResetPassword';
+import Mfa from '@/pages/Mfa';
 import ProtectedRoute from '@/components/ProtectedRoute';
-import AdminOnlyRoute from '@/components/AdminOnlyRoute';
 import PublicInscribe from '@/pages/PublicInscribe';
 import LaunchCoin from '@/pages/LaunchCoin';
 import EditCoin from '@/pages/EditCoin';
@@ -62,9 +62,7 @@ const AuthenticatedApp = () => {
       <Route path="/launch" element={<Navigate to="/launch-coin" replace />} />
       <Route path="/inscribe" element={<PublicInscribe />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login?returnTo=%2Flaunch-coin" replace />} />}>
-        <Route element={<AdminOnlyRoute />}>
-          <Route path="/launch-coin" element={<LaunchCoin />} />
-        </Route>
+        <Route path="/launch-coin" element={<LaunchCoin />} />
       </Route>
       <Route path="/edit-coin" element={<EditCoin />} />
       <Route path="/atomic-v1" element={<Navigate to="/launch-coin" replace />} />
@@ -75,6 +73,7 @@ const AuthenticatedApp = () => {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/mfa" element={<Mfa />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/login?returnTo=%2Fadmin%2Fmint" replace />} />}>
         <Route path="/admin/mint" element={<AdminMint />} />
       </Route>

@@ -11,11 +11,11 @@ import { useAuth } from '@/lib/AuthContext';
 export default function MobileMenuSheet({ triggerClassName = 'flex h-full w-full flex-col items-center justify-center gap-1 text-muted-foreground transition hover:text-primary', showLabel = true }) {
   const [open, setOpen] = useState(false);
   const { address } = usePhantomWallet();
-  const { user, isAuthenticated } = useAuth();
+  const { isAuthenticated } = useAuth();
   const main = [
     { to: '/', label: SITE_NAME, icon: Home },
     { to: '/inscribe', label: 'Inscribe', icon: Plus },
-    ...(isAuthenticated && user?.role === 'admin' ? [{ to: '/launch-coin', label: 'Launch coin', icon: Rocket }] : []),
+    ...(isAuthenticated ? [{ to: '/launch-coin', label: 'Launch coin', icon: Rocket }] : []),
     { to: '/feed', label: 'Feed', icon: MessageSquare },
     { to: address ? `/profile/${address}` : '/feed', label: 'Profile', icon: User }
   ];

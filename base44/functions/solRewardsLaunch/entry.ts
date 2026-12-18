@@ -1,14 +1,20 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.65';
 import { secrets } from 'base44:runtime';
-import { requireAdmin } from '../../shared/solRewards/admin.js';
 import { address, signature, exactKeys } from '../../shared/solRewards/primitives.js';
 import { solanaRpc } from '../../shared/solanaServices.ts';
 import { onMainnet, readiness } from '../../shared/solRewards/hostedChecks.js';
 
-export default async function(req: Request) {
-  const {response} = await requireAdmin(createClientFromRequest(req),{route:'solRewardsLaunch'});
-  if (response) return response;
+export default async function(req: Request): Promise<Response> {
   if (req.method !== 'POST') return Response.json({error:'POST required'},{status:405});
+  const base44 = createClientFromRequest(req);
+  try {
+    const user = await base44.auth.me();
+    if (!user?.id) return Response.json({error:'Sign in to access launches.'},{status:401});
+  } catch (error) {
+    const status = error?.status ?? error?.response?.status;
+    if (status === 401 || status === 403) return Response.json({error:'Sign in to access launches.'},{status});
+    return Response.json({error:'Could not verify sign-in.'},{status:503});
+  }
   const body = await req.json().catch(()=>null);
   const invalid = () => Response.json({error:'Invalid launch request.'},{status:400});
   if (typeof body?.action !== 'string') return invalid();
