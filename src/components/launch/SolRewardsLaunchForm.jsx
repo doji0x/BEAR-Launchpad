@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { canClear, clearSolLaunch, isCleared } from '@/lib/clearSolLaunch';
 
 const messages = {
+  HOSTED_LAUNCH_PAUSED: 'The original signing record is unavailable. Keep this attempt for recovery.',
+  CHAIN_CHECK_FAILED: 'Could not check Solana. Keep the original transaction and try again later.',
   MINT_RESERVATION_NOT_FOUND: 'No matching server reservation was confirmed. The saved attempt was kept.',
   MINT_RETIREMENT_NOT_AVAILABLE: 'This attempt cannot be retired. Keep it for recovery.',
   SIGNED_MINT_RECONCILIATION_REQUIRED: 'Signing has started. Check the saved launch instead of clearing it.',
@@ -34,6 +36,7 @@ export default function SolRewardsLaunchForm({ wallet }) {
       const local = wallet.address ? readSolLaunches(wallet.address) : []; setRows(local); setStorageReady(true);
       if (wallet.address) invokeSolLaunch({ action: 'history',walletAddress: wallet.address }).then(data => {
         if (!active) return;
+        if (data.historyVerified === false) return;
         for (const remote of data.attempts || []) if (!isCleared(remote)) saveSolLaunch({ ...local.find(row => row.requestId === remote.requestId),...remote });
         setRows(readSolLaunches(wallet.address)); setHistoryReady(true);
       }).catch(() => { if (active) setError('Saved server history is unavailable. Check the original attempt before creating another coin.'); });
@@ -79,6 +82,15 @@ export default function SolRewardsLaunchForm({ wallet }) {
     return client.run(row,options);
   }
   const [notice,setNotice] = useState('');
+  const [observations,setObservations] = useState({});
+  function inspect(row) {
+    return run(async () => {
+      setStage('Checking the saved signature on Solana…');
+      const result = await invokeSolLaunch({ action:'inspectSignature',signature:row.signature });
+      if (result.signature !== row.signature || !result.observation) throw new Error('Signature could not be verified. Keep the saved attempt.');
+      setObservations(previous => ({ ...previous,[row.signature]:result.observation }));
+    });
+  }
   function clear(row) {
     if (!window.confirm(`Clear ${row.name || 'this saved launch'} from this device? Any matching unsigned reservation will be retired. Server history will be kept.`)) return;
     return run(async () => {
@@ -93,7 +105,11 @@ export default function SolRewardsLaunchForm({ wallet }) {
     <h2 className="text-lg font-semibold">{options?.officialReady ? 'Create a coin' : 'Create the official coin first'}</h2>
     <p className="text-sm text-muted-foreground">Creation locks 10% of creator rewards to treasury and 90% to the worker. The worker allocates 15% of gross rewards to the official coin’s buy and burn, 74% to this coin’s buy and burn, and 1% to costs.</p>
     {!options?.officialReady && <p className="text-sm">The official coin receives both buy-and-burn allocations for its own rewards. Other coins unlock after its creation and reward lock are verified.</p>}
-    {!options?.launchEnabled && <p role="status" className="text-sm text-amber-400">{options?.reason || 'New launches are paused until the launch service is configured and enabled.'}</p>}
+    <div role="status" className="space-y-2 rounded-lg border border-primary/25 bg-primary/5 p-4 text-sm">
+      <p className="font-mono text-xs tracking-wider text-primary">BASE44 / {options?.launchEnabled ? 'READY' : options || error ? 'LAUNCH PAUSED' : 'CHECKING LAUNCH READINESS'}</p>
+      {!options?.launchEnabled && <p>{options?.reason || (error ? 'Readiness could not be verified.' : 'Checking the launch safeguards before asking for wallet approval…')}</p>}
+      {options?.checks?.map(check => <p key={check.label} className="flex justify-between gap-3 border-t border-border pt-2"><span>{check.label}</span><span className={check.ok ? 'text-foreground' : 'text-primary'}>{check.ok ? 'Verified' : 'Not verified'}</span></p>)}
+    </div>
     {options?.officialMint && <p className="break-all text-xs">Official mint: {options.officialMint}</p>}
     {options?.policyTemplate?.workerAddress && <dl className="space-y-2 text-xs">
       <div><dt>Treasury reward wallet — 10%</dt><dd className="break-all font-mono">{options.policyTemplate.treasuryAddress}</dd></div>
@@ -102,15 +118,19 @@ export default function SolRewardsLaunchForm({ wallet }) {
     {stage && <p role="status">{stage}</p>}{error && <p role="alert" className="break-words text-sm text-destructive">{error}</p>}
     {notice && <p role="status" className="text-sm text-muted-foreground">{notice}</p>}
     {rows.map(row => <div key={row.requestId} className="space-y-2 border-t border-border pt-3 text-sm">
-      <p>{row.name || 'Saved launch'} — {phaseLabels[row.phase] || 'Check saved status'}</p>
-      {!row.metadataUri && row.phase === 'reserved' && <p>Fill in the coin details below, then continue this saved mint.</p>}
+      <p>{row.name || 'Saved launch'}: {options?.hosted || !options ? 'Saved on this device' : phaseLabels[row.phase] || 'Check saved status'}</p>
+      {options?.hosted && <div className="space-y-2">
+        {row.signature && <Button type="button" variant="outline" disabled={busy} onClick={() => inspect(row)}>Check saved launch</Button>}
+        <p className="text-xs text-muted-foreground" role="status">{observations[row.signature]} The original signing record and reward lock are unverified. Keep this attempt and don’t resubmit it.</p>
+      </div>}
+      {!options?.hosted && !row.metadataUri && row.phase === 'reserved' && <p>Fill in the coin details below, then continue this saved mint.</p>}
       {row.sourceMint && <p className="break-all text-xs">{row.sourceMint}</p>}
       {row.signature && <a className="text-primary underline" href={`https://solscan.io/tx/${row.signature}`} target="_blank" rel="noreferrer">View transaction</a>}
-      {!['retired','finalized'].includes(row.phase) && <div className="flex flex-wrap gap-2">
+      {options && !options.hosted && !['retired','finalized'].includes(row.phase) && <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" disabled={busy} onClick={() => run(() => client.check(row))}>Check saved launch</Button>
         <Button type="button" variant="outline" disabled={busy} onClick={() => run(() => continueSaved(row))}>Continue saved launch</Button>
       </div>}
-      {canClear(row) ? <Button type="button" variant="outline" disabled={busy || !historyReady} onClick={() => clear(row)}>Clear saved attempt</Button> : <p className="text-xs text-muted-foreground">{row.phase === 'finalized' ? 'Finalized launch history is kept.' : 'This attempt is protected and cannot be cleared. Check its status for recovery.'}</p>}
+      {options && !options.hosted && (canClear(row) ? <Button type="button" variant="outline" disabled={busy || !historyReady} onClick={() => clear(row)}>Clear saved attempt</Button> : <p className="text-xs text-muted-foreground">{row.phase === 'finalized' ? 'Finalized launch history is kept.' : 'This attempt is protected and cannot be cleared. Check its status for recovery.'}</p>)}
     </div>)}
     <form onSubmit={launch} className="space-y-3">
       <label className="block space-y-1 text-sm"><span>Coin name</span><Input value={form.name} onChange={e => setForm({ ...form,name: e.target.value })} disabled={busy} required /></label>
@@ -119,7 +139,7 @@ export default function SolRewardsLaunchForm({ wallet }) {
       <label className="block space-y-1 text-sm"><span>Coin image</span><Input type="file" accept="image/png,image/jpeg,image/webp,image/gif" disabled={busy} onChange={e => setFile(e.target.files?.[0] || null)} required /></label>
       <label className="block space-y-1 text-sm"><span>Initial buy (SOL; 0 to create without buying)</span><Input inputMode="decimal" value={form.firstBuy} onChange={e => setForm({ ...form,firstBuy: e.target.value })} disabled={busy} required /></label>
       <p className="text-xs text-muted-foreground">Phantom pays creation fees and any initial buy. Review the official mint and both reward wallets before signing.</p>
-      <Button type="submit" disabled={blocked}>{busy ? 'Working…' : options?.officialReady ? 'Create coin with locked rewards' : 'Create official coin with locked rewards'}</Button>
+      <Button type="submit" disabled={blocked}>{busy ? 'Working…' : options?.hosted && !options.launchEnabled ? 'Launch paused' : options?.officialReady ? 'Create coin with locked rewards' : 'Create official coin with locked rewards'}</Button>
     </form>
   </section>;
 }
